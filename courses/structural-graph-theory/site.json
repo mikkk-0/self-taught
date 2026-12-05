@@ -1,0 +1,16 @@
+{
+  "id": "structural-graph-theory",
+  "name": "Структурная теория графов",
+  "subtitle": "Планарность, декомпозиции, миноры, экспандеры и структурные методы TCS",
+  "publish_sources": true,
+  "extra_pdfs": [
+    {
+      "stem": "SYLLABUS",
+      "title": "Программа и источники"
+    },
+    {
+      "stem": "course",
+      "title": "Все лекции одним томом"
+    }
+  ]
+}

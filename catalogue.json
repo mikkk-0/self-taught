@@ -342,5 +342,361 @@
       }
     ],
     "hasHints": true
+  },
+  {
+    "id": "structural-graph-theory",
+    "name": "Структурная теория графов",
+    "subtitle": "Планарность, декомпозиции, миноры, экспандеры и структурные методы TCS",
+    "lessons": [
+      {
+        "number": 1,
+        "slug": "01-cuts-cycles",
+        "title": "Разрезы, циклы и линейная структура графа",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/01-cuts-cycles.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/01-cuts-cycles.pdf",
+          "hints": "pdf/structural-graph-theory/hints/01-cuts-cycles.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/01-cuts-cycles.pdf"
+        }
+      },
+      {
+        "number": 2,
+        "slug": "02-menger-ears",
+        "title": "Menger, вееры и ушные разложения",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/02-menger-ears.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/02-menger-ears.pdf",
+          "hints": "pdf/structural-graph-theory/hints/02-menger-ears.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/02-menger-ears.pdf"
+        }
+      },
+      {
+        "number": 3,
+        "slug": "03-blocks-lowlink",
+        "title": "Блоки, BC-tree и DFS-декомпозиция",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/03-blocks-lowlink.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/03-blocks-lowlink.pdf",
+          "hints": "pdf/structural-graph-theory/hints/03-blocks-lowlink.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/03-blocks-lowlink.pdf"
+        }
+      },
+      {
+        "number": 4,
+        "slug": "04-spqr",
+        "title": "Разделяющие пары и SPQR-деревья",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/04-spqr.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/04-spqr.pdf",
+          "hints": "pdf/structural-graph-theory/hints/04-spqr.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/04-spqr.pdf"
+        }
+      },
+      {
+        "number": 5,
+        "slug": "05-planar-euler-coloring",
+        "title": "Вложения, Euler, триангуляции и раскраска",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/05-planar-euler-coloring.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/05-planar-euler-coloring.pdf",
+          "hints": "pdf/structural-graph-theory/hints/05-planar-euler-coloring.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/05-planar-euler-coloring.pdf"
+        }
+      },
+      {
+        "number": 6,
+        "slug": "06-planarity-certificates",
+        "title": "Критерии планарности, единственность и сертификаты",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/06-planarity-certificates.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/06-planarity-certificates.pdf",
+          "hints": "pdf/structural-graph-theory/hints/06-planarity-certificates.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/06-planarity-certificates.pdf"
+        }
+      },
+      {
+        "number": 7,
+        "slug": "07-planar-duality",
+        "title": "Двойственность: циклы, разрезы и остовы",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/07-planar-duality.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/07-planar-duality.pdf",
+          "hints": "pdf/structural-graph-theory/hints/07-planar-duality.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/07-planar-duality.pdf"
+        }
+      },
+      {
+        "number": 8,
+        "slug": "08-tjoins-maxcut",
+        "title": "Планарный Max-Cut, T-join и совершенное паросочетание",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/08-tjoins-maxcut.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/08-tjoins-maxcut.pdf",
+          "hints": "pdf/structural-graph-theory/hints/08-tjoins-maxcut.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/08-tjoins-maxcut.pdf"
+        }
+      },
+      {
+        "number": 9,
+        "slug": "09-surfaces-homology",
+        "title": "Поверхности, род и гомологический остаток",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/09-surfaces-homology.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/09-surfaces-homology.pdf",
+          "hints": "pdf/structural-graph-theory/hints/09-surfaces-homology.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/09-surfaces-homology.pdf"
+        }
+      },
+      {
+        "number": 10,
+        "slug": "10-minor-models",
+        "title": "Минорные модели, топологические миноры и склейки",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/10-minor-models.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/10-minor-models.pdf",
+          "hints": "pdf/structural-graph-theory/hints/10-minor-models.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/10-minor-models.pdf"
+        }
+      },
+      {
+        "number": 11,
+        "slug": "11-treewidth",
+        "title": "Tree decomposition: определение и базовые теоремы",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/11-treewidth.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/11-treewidth.pdf",
+          "hints": "pdf/structural-graph-theory/hints/11-treewidth.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/11-treewidth.pdf"
+        }
+      },
+      {
+        "number": 12,
+        "slug": "12-chordal-elimination",
+        "title": "Chordal graphs, elimination order и treewidth",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/12-chordal-elimination.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/12-chordal-elimination.pdf",
+          "hints": "pdf/structural-graph-theory/hints/12-chordal-elimination.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/12-chordal-elimination.pdf"
+        }
+      },
+      {
+        "number": 13,
+        "slug": "13-separators-brambles",
+        "title": "Сепараторы и полная двойственность bramble–treewidth",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/13-separators-brambles.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/13-separators-brambles.pdf",
+          "hints": "pdf/structural-graph-theory/hints/13-separators-brambles.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/13-separators-brambles.pdf"
+        }
+      },
+      {
+        "number": 14,
+        "slug": "14-planar-separators",
+        "title": "Планарные сепараторы из радиуса и BFS-слоёв",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/14-planar-separators.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/14-planar-separators.pdf",
+          "hints": "pdf/structural-graph-theory/hints/14-planar-separators.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/14-planar-separators.pdf"
+        }
+      },
+      {
+        "number": 15,
+        "slug": "15-pathwidth-treedepth",
+        "title": "Pathwidth, vertex separation и treedepth",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/15-pathwidth-treedepth.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/15-pathwidth-treedepth.pdf",
+          "hints": "pdf/structural-graph-theory/hints/15-pathwidth-treedepth.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/15-pathwidth-treedepth.pdf"
+        }
+      },
+      {
+        "number": 16,
+        "slug": "16-other-widths",
+        "title": "Branchwidth, rankwidth и clique-width",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/16-other-widths.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/16-other-widths.pdf",
+          "hints": "pdf/structural-graph-theory/hints/16-other-widths.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/16-other-widths.pdf"
+        }
+      },
+      {
+        "number": 17,
+        "slug": "17-dp-mso",
+        "title": "Алгоритмы на разложениях: DP и MSO",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/17-dp-mso.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/17-dp-mso.pdf",
+          "hints": "pdf/structural-graph-theory/hints/17-dp-mso.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/17-dp-mso.pdf"
+        }
+      },
+      {
+        "number": 18,
+        "slug": "18-grids-wqo",
+        "title": "Решётки, стены и конечные запрещённые миноры",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/18-grids-wqo.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/18-grids-wqo.pdf",
+          "hints": "pdf/structural-graph-theory/hints/18-grids-wqo.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/18-grids-wqo.pdf"
+        }
+      },
+      {
+        "number": 19,
+        "slug": "19-baker-bidimensionality",
+        "title": "Baker, субэкспоненциальные алгоритмы и bidimensionality",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/19-baker-bidimensionality.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/19-baker-bidimensionality.pdf",
+          "hints": "pdf/structural-graph-theory/hints/19-baker-bidimensionality.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/19-baker-bidimensionality.pdf"
+        }
+      },
+      {
+        "number": 20,
+        "slug": "20-tangles-structure",
+        "title": "Tangles и Graph Minors Structure Theorem",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/20-tangles-structure.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/20-tangles-structure.pdf",
+          "hints": "pdf/structural-graph-theory/hints/20-tangles-structure.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/20-tangles-structure.pdf"
+        }
+      },
+      {
+        "number": 21,
+        "slug": "21-sparsity",
+        "title": "От degeneracy к bounded expansion и nowhere dense",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/21-sparsity.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/21-sparsity.pdf",
+          "hints": "pdf/structural-graph-theory/hints/21-sparsity.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/21-sparsity.pdf"
+        }
+      },
+      {
+        "number": 22,
+        "slug": "22-expansion-random",
+        "title": "Комбинаторная экспансия и случайное существование",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/22-expansion-random.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/22-expansion-random.pdf",
+          "hints": "pdf/structural-graph-theory/hints/22-expansion-random.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/22-expansion-random.pdf"
+        }
+      },
+      {
+        "number": 23,
+        "slug": "23-spectral-mixing-lemma",
+        "title": "Спектральный язык и Expander Mixing Lemma",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/23-spectral-mixing-lemma.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/23-spectral-mixing-lemma.pdf",
+          "hints": "pdf/structural-graph-theory/hints/23-spectral-mixing-lemma.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/23-spectral-mixing-lemma.pdf"
+        }
+      },
+      {
+        "number": 24,
+        "slug": "24-cheeger",
+        "title": "Неравенства Cheeger и спектральный sweep",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/24-cheeger.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/24-cheeger.pdf",
+          "hints": "pdf/structural-graph-theory/hints/24-cheeger.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/24-cheeger.pdf"
+        }
+      },
+      {
+        "number": 25,
+        "slug": "25-random-walks",
+        "title": "Случайные блуждания, смешивание и избегание множества",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/25-random-walks.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/25-random-walks.pdf",
+          "hints": "pdf/structural-graph-theory/hints/25-random-walks.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/25-random-walks.pdf"
+        }
+      },
+      {
+        "number": 26,
+        "slug": "26-zigzag",
+        "title": "Zig-zag product и явные экспандеры",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/26-zigzag.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/26-zigzag.pdf",
+          "hints": "pdf/structural-graph-theory/hints/26-zigzag.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/26-zigzag.pdf"
+        }
+      },
+      {
+        "number": 27,
+        "slug": "27-expansion-vs-structure",
+        "title": "Экспансия против сепараторов и expander decomposition",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/27-expansion-vs-structure.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/27-expansion-vs-structure.pdf",
+          "hints": "pdf/structural-graph-theory/hints/27-expansion-vs-structure.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/27-expansion-vs-structure.pdf"
+        }
+      },
+      {
+        "number": 28,
+        "slug": "28-modular-perfect",
+        "title": "Модули, cographs и совершенные графы",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/28-modular-perfect.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/28-modular-perfect.pdf",
+          "hints": "pdf/structural-graph-theory/hints/28-modular-perfect.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/28-modular-perfect.pdf"
+        }
+      },
+      {
+        "number": 29,
+        "slug": "29-regularity-removal",
+        "title": "Regularity lemma: структура плотных графов",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/29-regularity-removal.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/29-regularity-removal.pdf",
+          "hints": "pdf/structural-graph-theory/hints/29-regularity-removal.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/29-regularity-removal.pdf"
+        }
+      },
+      {
+        "number": 30,
+        "slug": "30-packing-covering",
+        "title": "Packing, covering и переход к исследовательским вопросам",
+        "files": {
+          "notes": "pdf/structural-graph-theory/notes/30-packing-covering.pdf",
+          "assignments": "pdf/structural-graph-theory/assignments/30-packing-covering.pdf",
+          "hints": "pdf/structural-graph-theory/hints/30-packing-covering.pdf",
+          "solutions": "pdf/structural-graph-theory/solutions/30-packing-covering.pdf"
+        }
+      }
+    ],
+    "extras": [
+      {
+        "title": "Экзамен",
+        "path": "pdf/structural-graph-theory/exam.pdf"
+      },
+      {
+        "title": "Критерии экзамена",
+        "path": "pdf/structural-graph-theory/exam_rubric.pdf"
+      },
+      {
+        "title": "Программа и источники",
+        "path": "pdf/structural-graph-theory/SYLLABUS.pdf"
+      },
+      {
+        "title": "Все лекции одним томом",
+        "path": "pdf/structural-graph-theory/course.pdf"
+      }
+    ],
+    "hasHints": true
   }
 ]

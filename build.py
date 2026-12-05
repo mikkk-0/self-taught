@@ -14,7 +14,8 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-COURSES = Path.home() / "lessons" / "self_cources"
+COURSE_ROOTS = (Path.home()/"lessons"/"self_courses",
+                Path.home()/"lessons"/"self_cources", HERE.parent/"courses")
 DEST = HERE / "pdf"
 KINDS = ("notes", "assignments", "hints", "solutions")
 
@@ -30,9 +31,16 @@ def markdown_dir(root: Path, kind: str) -> Path:
 
 
 def course_configs():
-    if not COURSES.is_dir():
-        raise FileNotFoundError(COURSES)
-    roots = sorted((p for p in COURSES.iterdir() if p.is_dir()),
+    # Prefer the user-selected location, retaining older course locations.
+    candidates = {}
+    for parent in COURSE_ROOTS:
+        if parent.is_dir():
+            for root in parent.iterdir():
+                if root.is_dir():
+                    notes = markdown_dir(root, "notes")
+                    if notes.is_dir() and list(notes.glob("[0-9]*-*.md")):
+                        candidates.setdefault(root.name, root)
+    roots = sorted(candidates.values(),
                    key=lambda p: (p.name not in EXISTING_COURSES,
                                   list(EXISTING_COURSES).index(p.name) if p.name in EXISTING_COURSES else p.name))
     seen = set()
@@ -101,6 +109,25 @@ def put_pdf(course_root: Path, course_id: str, kind: str, stem: str, template: P
     return output.relative_to(HERE).as_posix()
 
 
+def publish_sources(root: Path, course_id: str) -> None:
+    """Publish authored source files only; exclude raw books and local records."""
+    destination = HERE/"courses"/course_id
+    destination.mkdir(parents=True, exist_ok=True)
+    allowed_roots = {"notes", "assignments", "hints", "solutions", "methodology", "scripts"}
+    for source in root.rglob("*"):
+        if not source.is_file():
+            continue
+        rel = source.relative_to(root)
+        include = (len(rel.parts) == 1 and source.suffix in {".md", ".sh", ".json"} and source.name != "course.md")
+        include |= rel.parts[0] in allowed_roots and source.suffix in {".md", ".py", ".tex"}
+        include |= rel.as_posix() == "sources/README.md" or rel.as_posix() == "sources/verification.md"
+        if include:
+            target = destination/rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+    shutil.copy2(root/".gitignore", destination/".gitignore")
+
+
 def main() -> None:
     catalogue = []
     for root, course_id, name, subtitle in course_configs():
@@ -118,7 +145,10 @@ def main() -> None:
             lessons.append({"number": number, "slug": stem, "title": title, "files": files})
             print(f"{name}: {number:02d} — {title}")
         extras = []
-        for filename, label in (("exam", "Экзамен"), ("exam_rubric", "Критерии экзамена")):
+        metadata = json.loads((root/"site.json").read_text()) if (root/"site.json").is_file() else {}
+        extra_specs = [("exam", "Экзамен"), ("exam_rubric", "Критерии экзамена")]
+        extra_specs += [(entry["stem"], entry["title"]) for entry in metadata.get("extra_pdfs", [])]
+        for filename, label in extra_specs:
             pdf = root / f"{filename}.pdf"
             md = root / f"{filename}.md"
             if pdf.exists() or md.exists():
@@ -129,6 +159,8 @@ def main() -> None:
                 elif not output.exists() or output.stat().st_mtime < max(md.stat().st_mtime, template.stat().st_mtime):
                     compile_pdf(md, output, template)
                 extras.append({"title": label, "path": output.relative_to(HERE).as_posix()})
+        if metadata.get("publish_sources"):
+            publish_sources(root, course_id)
         expected_pdfs = {
             HERE / path
             for lesson in lessons
