@@ -9,7 +9,7 @@ on:
         type: string
   push:
     branches: [main]
-    paths: ['tech/**', 'tech-site.zip', '.github/workflows/tech-runner.yml']
+    paths: ['tech/**', 'tech-site.zip', 'README.md', 'index.html', 'app.js', 'styles.css', 'theme.js', '.github/workflows/tech-runner.yml']
 permissions:
   contents: read
 concurrency:
@@ -34,13 +34,19 @@ jobs:
         run: |
           from pathlib import Path
           from zipfile import ZipFile
-          if not Path('tech/index.html').is_file():
+          import hashlib
+          source = Path('tech-site.zip')
+          marker = Path('.tech-source.sha256')
+          digest = hashlib.sha256(source.read_bytes()).hexdigest()
+          if not marker.is_file() or marker.read_text() != digest:
               with ZipFile('tech-site.zip') as archive:
                   for item in archive.infolist():
                       path = Path(item.filename)
-                      if path.is_absolute() or '..' in path.parts or path.parts[0] != 'tech':
+                      allowed = path.parts[0] == 'tech' or str(path) in {'README.md', 'index.html', 'app.js', 'styles.css', 'theme.js'}
+                      if path.is_absolute() or '..' in path.parts or '.git' in path.parts or not allowed:
                           raise ValueError('Invalid source archive path')
                   archive.extractall('.')
+              marker.write_text(digest)
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -54,7 +60,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add tech
+          git add tech README.md index.html app.js styles.css theme.js .tech-source.sha256
           if ! git diff --cached --quiet; then
             git commit -m 'Publish tech learning workspace sources'
             git push
@@ -123,7 +129,7 @@ jobs:
               try { await github.rest.git.createRef({...context.repo,ref:`refs/heads/${branch}`,sha:ref.object.sha}); }
               catch (createError) { if (createError.status !== 422) throw createError; }
             }
-            if (result.passed) {
+            if (result.passed && !input.qa) {
               if (!['qa','rd','go'].includes(input.course) || !/^(\d{2}|project-[a-z]+)$/.test(input.lesson)) throw new Error('Invalid course');
               const lesson = JSON.parse(fs.readFileSync(`tech/data/${input.course}/${input.lesson}.json`,'utf8'));
               const task = lesson.tasks.find(t => t.id === input.task);

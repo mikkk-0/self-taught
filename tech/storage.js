@@ -1,4 +1,5 @@
-export const KEY = 'self-taught.tech.v1';
+export const QA_MODE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('qa');
+export const KEY = 'self-taught.tech.v1' + (QA_MODE ? '.qa' : '');
 const empty = () => ({ version: 1, drafts: {}, completed: {}, last: null });
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY) || 'null') || empty(); } catch { state = empty(); }

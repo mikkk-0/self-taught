@@ -1,7 +1,8 @@
-import { getState, mergeState } from './storage.js';
+import { getState, mergeState, QA_MODE } from './storage.js?v=20261210-theme';
 const BRANCH = 'tech-progress';
 const STATE_PATH = 'tech-solutions/progress.json';
-export let github = { repo: localStorage.getItem('tech.github.repo') || 'mikkk-0/tcs-notes', token: '' };
+const savedRepo = localStorage.getItem('tech.github.repo');
+export let github = { repo: !savedRepo || savedRepo === 'mikkk-0/tcs-notes' ? 'mikkk-0/self-taught' : savedRepo, token: '' };
 let queue = Promise.resolve();
 export function configure(repo, token) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw Error('Репозиторий указывается в формате owner/name.');
@@ -30,6 +31,7 @@ export async function restoreGithub() {
   mergeState(decode(file.content)); return true;
 }
 export function commitProgress() {
+  if (QA_MODE) return Promise.reject(Error('В режиме проверки сайта коммиты учебного прогресса отключены.'));
   const job = queue.catch(() => {}).then(async () => {
     await ensureBranch();
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -48,7 +50,7 @@ export async function dispatch(payload) {
   const workflow = await api('actions/workflows/tech-runner.yml');
   if (!workflow) throw Error('В этом репозитории ещё не установлен tech-runner.yml. Инструкция есть в README сайта.');
   const id = crypto.randomUUID();
-  const job = { ...payload, id }; delete job.lesson;
+  const job = { ...payload, id, qa: QA_MODE }; delete job.lesson;
   job.course = payload.lesson.course; job.lesson = payload.lesson.id;
   const serialized = JSON.stringify(job);
   if (new TextEncoder().encode(serialized).length > 60000) throw Error('Для GitHub Actions сабмит должен быть меньше 60 КБ. Используй свой backend для большего объёма.');

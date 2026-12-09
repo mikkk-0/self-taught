@@ -49,7 +49,7 @@ def execute(request, timeout=90):
         shutil.copyfile(SITE / 'runner/engine.py', work / 'engine.py')
         for path in work.iterdir():
             path.chmod(0o644)
-        command = ['docker', 'run', '--name', name, '--rm', '--network=none', '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=128', '--memory=1g', '--memory-swap=1g', '--cpus=1', '--ulimit', 'nofile=256:256', '--log-driver=none', '--tmpfs', '/tmp:rw,nosuid,nodev,size=384m,mode=1777', '--mount', f'type=bind,src={work},dst=/job,readonly', IMAGE]
+        command = ['docker', 'run', '--name', name, '--rm', '--network=none', '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=128', '--memory=1g', '--memory-swap=1g', '--cpus=1', '--ulimit', 'nofile=256:256', '--log-driver=none', '--tmpfs', '/tmp:rw,exec,nosuid,nodev,size=384m,mode=1777', '--mount', f'type=bind,src={work},dst=/job,readonly', IMAGE]
         try:
             with tempfile.TemporaryFile() as output:
                 process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
