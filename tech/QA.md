@@ -1,28 +1,36 @@
 # Проверка tech workspace — 09.12.2026
 
-## Статус
+## Статус на 10.12.2026
 
-Реализация и локальная проверка подготовлены. Публикация **не выполнена**: GitHub connector отвечает `403 Resource not accessible by integration` на создание дерева; браузер авторизован, но загрузка архива требует выключенного сейчас доступа расширения ChatGPT к file URLs. Пользователю задан вопрос о разрешении. Коммитов и деплоя не заявляем.
+Кабинет опубликован: **https://mikkk-0.github.io/self-taught/tech/**. Репозиторий переименован в **mikkk-0/self-taught** по отдельному поручению; обновлены About, homepage и общий README. Pages переведён на GitHub Actions, чтобы штатная branch-публикация не конкурировала с новым deploy workflow.
 
-Не выполнены: реальный браузерный smoke (Monaco, Pyodide, KaTeX, адаптивность), сборка Docker image, Go runtime и end-to-end Actions / GitHub commits. В текущем shell недоступны сеть/DNS и bind TCP; Docker и Go CLI не найдены. Готовые тесты не равны выполненным тестам.
+Фактический браузерный smoke: Monaco; Run/Check; starter FAIL и авторский QA тест PASS с обнаружением трёх мутаций; прогресс; reload; отдельные draft/accepted версии; просмотр сохранённой версии; ручной d; Stop; fullscreen; светлая/тёмная темы и сохранение выбора; узкий экран390px без горизонтального overflow, переключение текста и кода. Прогоны идут в `?qa=1`, отдельно от ученического состояния.
+
+Контейнер GitHub Actions собран и проверен: **26/26 ожидаемых исходов PASS**, включая Go, HTTP, OR-Tools CP-SAT, NumPy, async, четыре разновидности проектов, reference и starter. Run: https://github.com/mikkk-0/self-taught/actions/runs/48424447603 . Найден и исправлен запрет exec на tmpfs, мешавший Go запускать тестовый бинарник; `/tmp` остаётся отдельной ограниченной файловой системой, root read-only, network none и resource limits сохранены.
+
+Реальный dispatch Go → проверка → commit → result PASS: https://github.com/mikkk-0/self-taught/actions/runs/48426410114 . Зачтённый код сохранён в **tech-qa-progress**, коммит489549a09e6a1f13f04e18b3881056de21410bb5; результат и точное имя файла прочитаны обратно через API. Основной tech-progress этот прогон не изменял. Browser API sync проверен mock-тестами; ввод личного GitHub token и реальный sync непосредственно из браузера не выполнялись.
+
+Ограничение: браузерный cold-load NumPy из CDN превысил180с. Поэтому научные модули R&D05–26 по умолчанию направлены в проверенный контейнер GitHub Actions; стандартные Python и совместимые QA задачи остаются в Pyodide. Для Actions пользователь подключает token в настройках кабинета; постоянный VPS не требуется. AI-проверка d не подключена, d остаётся ручным.
+
+Финальный интерфейсный прогон PASS: inline и display формулы KaTeX в Markdown-предпросмотре (2 формулы, 0 ошибок); долларовые символы внутри code fence не интерпретируются; scratch в задаче на тесты действительно исполняет выбранный файл (вывод A B), не подменяется проверкой student-тестов; постепенные подсказки; поиск лекции SQL оставляет один видимый результат; ссылки лекция → контест → лекция. TCS root открывает30 тем структурной теории графов, ссылки PDF имеют новый корректный префикс self-taught, переход TCS↔Tech и тёмная тема работают. Обычный кабинет без qa-параметра показывает0/90: агентские тесты не попали в учебный прогресс.
 
 ## Выполнено
 
 - 3 курса, 54 обычные лекции +5 проектов, 190 обычных заданий +5 проектов. Все task/file/checker связи проверены. У каждого кодового задания есть реальные контрактные либо мутационные тесты; d — ручная отметка с рубрикой.
-- Python unit: **11/11 PASS**. Проверены цельность комплекта, чистые стартеры, положительная/отрицательная RD проверка, отсутствие зачёта у Run, запрет подменять grader, неверные selector/action, protected/path traversal/oversize файлы и ручные задания.
+- Python unit: **13/13 PASS**. Проверены цельность комплекта, чистые стартеры, положительная/отрицательная RD проверка, отсутствие зачёта у Run, запрет подменять grader, неверные selector/action, protected/path traversal/oversize файлы и ручные задания.
 - JavaScript: **8/8 PASS** (прямой запуск двух test-файлов Node 24.22.3). Проверены сохранность принятой версии после редактирования и reload, merge без потери черновика, отказы неверных backup, сигнал quota error, GitHub conflict retry/merge без записи токена в состояние, отмена worker без влияния на следующий запуск, запрет неполного browser fallback для server tasks и HTTPS URL validation.
 - Реальная проверка публичного кода через engine: QA **136/136** ожидаемых исходов (66 обычных задач +2 проекта; reference PASS, clean starter FAIL), RD **108/108** (52 задачи +2 проекта). Итого **244** исхода без ошибок после исправления pytest Failed.
 - QA дополнительно через in-process путь, используемый браузерным engine: **136/136** ожидаемых исходов. Это CPython симуляция пути engine, **не** запуск WebAssembly/Pyodide.
 - Реальные pytest meta-cases: **11/11** некорректных/слабых suites отвергнуты (zero tests, module/test skip, xfail/xpass, import, baseline, setup/teardown, SystemExit, survived mutations).
 - JavaScript modules прошли `node --check`; Python-файлы compile/AST проверены. `scripts/publish.py` без `--apply` выполнил 11 unit checks и не изменил удалённый репозиторий.
 
-Среда фактических Python integration: CPython **3.12.16**, pytest **9.2.0**, NumPy **2.5.4**, pandas **3.0.6**, SciPy **1.18.1**, statsmodels **0.15.0**, HTTPX **0.28.1**, OR-Tools **9.15.6755** (существующая .venv курса). Dockerfile закрепляет другие версии и требует отдельного smoke.
+Среда фактических Python integration: CPython **3.12.16**, pytest **9.2.0**, NumPy **2.5.4**, pandas **3.0.6**, SciPy **1.18.1**, statsmodels **0.15.0**, HTTPX **0.28.1**, OR-Tools **9.15.6755** (существующая .venv курса). Dockerfile закрепляет другие версии; указанный выше контейнерный smoke выполнен именно с ними.
 
 ## Исправление, найденное интеграционной проверкой
 
 Первый полный прогон обнаружил 10 QA задач, где авторские тесты корректно находили мутации через `pytest.fail()` / неудачный `pytest.raises`, но новый адаптер не засчитывал `Failed`: этот класс относится к BaseException. Адаптер приведён к исходному контракту checker: в call-фазе разрешены обычные Exception, AssertionError и pytest Failed; collection/setup/teardown, skip/xfail, наборы с другими node IDs и process-control exceptions не считаются обнаружением дефекта. Повторный QA и in-process QA завершились без ошибок.
 
-## Следующие проверки после разблокировки доступа
+## Первоначальный план проверки (история этапа)
 
 1. Опубликовать `tech/` и `.github/workflows/tech-runner.yml`, дождаться Pages deployment.
 2. Открыть страницу и проверить домашнюю, все три маршрута, редактор/файлы, формулы, fullscreen, клавиши, узкий экран, сохранение/reload, reference PASS / starter FAIL, stop.
