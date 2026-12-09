@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="description" content="Tech-курсы: лекция, редактор кода и проверка заданий в одном окне.">
+  <title>Практика — self-taught</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">К содержимому</a>
+  <div id="app"><div class="initial"><span class="brand-mark">[t]</span><p>Открываю мастерскую…</p></div></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog" class="dialog-head"><h2 id="settings-title">Рабочее окружение</h2><button class="icon-btn" aria-label="Закрыть">✕</button></form>
+    <div class="dialog-body">
+      <h3>Твои решения</h3>
+      <p>Черновики и зачтённые решения автоматически сохраняются в этом браузере. Экспортируй резервную копию для переноса на другое устройство.</p>
+      <div class="button-row"><button id="export-state">Скачать копию</button><button id="import-state">Импортировать</button><input id="import-file" type="file" accept="application/json" hidden></div>
+      <h3>GitHub: история решений и запуск Go</h3>
+      <p>Один раз подключи свой репозиторий. После успешного сабмита решение коммитится в ветку <code>tech-progress</code>. Видимость кода такая же, как у репозитория. Доступ хранится только до закрытия вкладки.</p>
+      <label>Репозиторий<input id="github-repo" value="mikkk-0/tcs-notes" placeholder="owner/repository" autocomplete="off"></label>
+      <label>GitHub fine-grained token<input id="github-token" type="password" autocomplete="off" placeholder="Contents: Read and write · Actions: Read and write"></label>
+      <p class="muted"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Создать токен</a> для выбранного репозитория с правами Contents и Actions → Read and write. Токен не включается в код, коммиты и резервные копии.</p>
+      <div class="button-row"><button id="connect-github">Подключить GitHub</button><button id="restore-github">Загрузить сохранения</button><button id="sync-github">Сохранить зачтённые решения</button></div><p id="github-status" role="status"></p>
+      <h3>Папка локального git-репозитория</h3>
+      <p>Выбери папку репозитория. Зачтённый код будет сохраняться в <code>tech-solutions/</code> внутри неё. Сайт не выполняет git-коммиты. В Chromium нужен доступ к папке; в остальных браузерах используй экспорт.</p>
+      <button id="connect-folder">Подключить папку</button><p id="folder-status" class="muted"></p>
+      <h3>Сервер запуска</h3>
+      <p>По умолчанию Python работает в браузере, а Go и тяжёлые задания — через GitHub Actions после подключения GitHub. Отдельный сервер необязателен. Здесь можно подключить свой для более быстрых запусков.</p>
+      <label>HTTPS-адрес backend<input id="backend-url" type="url" placeholder="https://runner.example.org" autocomplete="off"></label>
+      <label>Токен доступа<input id="backend-token" type="password" autocomplete="off" placeholder="Хранится только до закрытия вкладки"></label>
+      <label class="check-label"><input id="prefer-server" type="checkbox"> Использовать сервер для всех запусков</label>
+      <div class="button-row"><button id="save-settings" class="primary">Сохранить</button><button id="test-backend">Проверить подключение</button></div><p id="backend-status" role="status"></p>
+      <p class="muted">Ctrl/⌘ + Enter — проверить · Shift + Enter — запустить · Esc — выйти из режима чтения</p>
+    </div>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title"><h2 id="confirm-title">Восстановить стартовый файл?</h2><p>Текущий черновик этого файла будет заменён. Последняя зачтённая версия останется в сохранениях.</p><div class="button-row"><button id="cancel-reset">Отмена</button><button id="confirm-reset" class="primary">Восстановить</button></div></dialog>
+  <noscript>Для редактора и запуска заданий нужен JavaScript.</noscript>
+</body>
+</html>

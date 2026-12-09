@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+tech-solutions/
+.env
+node_modules/
