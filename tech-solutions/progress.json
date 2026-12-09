@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "drafts": {},
+  "completed": {
+    "go/c01-t01": {
+      "files": {
+        "lectures/01/student/t01/impl.go": "package task\n\nfunc Snapshot(src map[string][]string) map[string][]string {\n if src == nil { return nil }\n dst := make(map[string][]string, len(src))\n for k, v := range src {\n  if v == nil { dst[k] = nil } else { dst[k] = append([]string{}, v...) }\n }\n return dst\n}\n"
+      },
+      "kind": "implementation",
+      "time": "2026-12-09T23:02:59.334Z"
+    }
+  }
+}
