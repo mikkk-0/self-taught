@@ -19,11 +19,11 @@ function pdfLink(path, title, detail, symbol = "PDF") {
   return `<a class="doc" href="${esc(path)}" target="_blank" rel="noopener" aria-label="Открыть PDF: ${esc(title)}"><span class="doc-icon" aria-hidden="true">${symbol}</span><span class="doc-copy"><strong>${esc(title)}</strong><small>${esc(detail)} · PDF</small></span><span class="doc-action" aria-hidden="true">↗</span></a>`;
 }
 function renderHome() {
-  document.title = "Конспекты по TCS";
+  document.title = "TCS — self-taught";
   content.innerHTML = `${crumbs(["Главная"])}<span class="eyebrow">Библиотека курсов</span><h1>Конспекты по теоретической информатике</h1><p class="intro">Все материалы курса в одном месте: откройте тему и читайте конспект, решайте задачи или смотрите разборы прямо с телефона.</p><div class="section-head"><h2>Курсы</h2></div><div class="grid">${courses.map(c => `<a class="card" href="#/course/${esc(c.id)}"><div><span class="card-kicker">Курс · ${c.lessons.length} тем</span><h3>${esc(c.name)}</h3><p>${esc(c.subtitle)}</p></div><div class="card-bottom"><span>Открыть темы</span><span class="card-arrow" aria-hidden="true">→</span></div></a>`).join("")}</div>`;
 }
 function renderCourse(course) {
-  document.title = `${course.name} — Конспекты TCS`;
+  document.title = `${course.name} — self-taught / TCS`;
   content.innerHTML = `${crumbs([link("", "Главная"), esc(course.name)])}<span class="eyebrow">Курс · ${course.lessons.length} тем</span><h1>${esc(course.name)}</h1><p class="intro">${esc(course.subtitle)}. Выберите тему, чтобы открыть PDF с конспектом, задачами${course.hasHints ? ", подсказками" : ""} и решениями.</p><div class="section-head"><h2>Темы</h2><span class="count" id="topic-count">${course.lessons.length}</span></div><div class="search-row"><label for="topic-search">Найти тему</label><input id="topic-search" type="search" placeholder="Название или номер" autocomplete="off"></div><div class="grid topic-grid" id="topic-grid"></div><section class="extras" id="extras"></section>`;
   const grid = document.getElementById("topic-grid");
   const search = document.getElementById("topic-search");

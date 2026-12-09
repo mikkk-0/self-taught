@@ -83,3 +83,8 @@ h1 { max-width: 780px; margin-bottom: 12px; font-size: clamp(30px, 4vw, 49px); l
   .site-footer { padding: 20px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .card, .doc { transition: none; } }
+
+.workspace-nav{display:flex;align-items:center;gap:12px;margin-left:auto;white-space:nowrap;font-size:13px}.workspace-nav a{text-decoration:none}.workspace-nav button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;cursor:pointer;padding:5px 10px;font-size:19px}.workspace-nav button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+:root[data-theme=dark]{color-scheme:dark;--paper:#181e1c;--white:#202724;--ink:#e2e7dd;--muted:#a9b5a2;--line:#3a4536;--blue:#b2c4e7;--blue-dark:#344a67;--blue-pale:#29384b;--mint:#344c3a;--shadow:none}
+[data-theme=dark] .shell{border-color:var(--line)}[data-theme=dark] .card{background:var(--white)}[data-theme=dark] .nav-link{color:#b9c9df}[data-theme=dark] .nav-link.active{color:#fff}[data-theme=dark] .search-row input{background:#19221b;border-color:#4c5c43}[data-theme=dark] .doc:hover,[data-theme=dark] .doc:focus-visible{background:#2b3849}[data-theme=dark] .callout{background:#293e30;color:#c0d7c7}[data-theme=dark] .card:hover,[data-theme=dark] .card:focus-visible{border-color:#829971}
+@media(max-width:700px){.workspace-nav{position:absolute;top:17px;right:18px}.site-header{position:relative}.brand{font-size:16px}}
