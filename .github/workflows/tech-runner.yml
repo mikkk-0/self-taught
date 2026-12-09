@@ -1,0 +1,147 @@
+name: Tech runner
+run-name: Tech ${{ github.event_name == 'workflow_dispatch' && 'submission' || 'verification' }}
+on:
+  workflow_dispatch:
+    inputs:
+      submission:
+        description: JSON job from the tech learning workspace
+        required: true
+        type: string
+  push:
+    branches: [main]
+    paths: ['tech/**', 'tech-site.zip', '.github/workflows/tech-runner.yml']
+permissions:
+  contents: read
+concurrency:
+  group: tech-runner-${{ github.event_name }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Materialize initial tech sources
+        shell: python
+        run: |
+          from pathlib import Path
+          from zipfile import ZipFile
+          if not Path('tech/index.html').is_file():
+              with ZipFile('tech-site.zip') as archive:
+                  for item in archive.infolist():
+                      path = Path(item.filename)
+                      if path.is_absolute() or '..' in path.parts or path.parts[0] != 'tech':
+                          raise ValueError('Invalid source archive path')
+                  archive.extractall('.')
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify JavaScript and Python
+        run: |
+          for file in tech/*.js; do node --check "$file"; done
+          node tech/tests/state.test.js
+          node tech/tests/runtime.test.js
+          python -m unittest discover -s tech/tests -v
+      - name: Save materialized sources
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add tech
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish tech learning workspace sources'
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - name: Prepare Pages artifact
+        run: |
+          mkdir -p /tmp/tech-pages
+          tar --exclude=.git --exclude=tech-site.zip --exclude='__pycache__' -cf - . | tar -xf - -C /tmp/tech-pages
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/tech-pages
+      - name: Publish Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+  run:
+    needs: [publish]
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate source and checker contracts
+        run: python -m unittest discover -s tech/tests -v
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: tech/runner
+          load: true
+          tags: self-taught-runner:1
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Verify container runtimes
+        if: github.event_name == 'push'
+        run: python tech/tests/smoke_docker.py
+      - name: Check submission
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SUBMISSION: ${{ inputs.submission }}
+        run: python tech/runner/actions_job.py
+      - name: Save result
+        if: github.event_name == 'workflow_dispatch' && always()
+        uses: actions/github-script@v7
+        env:
+          SUBMISSION: ${{ inputs.submission }}
+        with:
+          script: |
+            const fs = require('fs');
+            const input = JSON.parse(process.env.SUBMISSION);
+            if (!/^[a-f0-9-]{36}$/.test(input.id)) throw new Error('Invalid request ID');
+            const result = fs.existsSync('/tmp/tech-result.json') ? JSON.parse(fs.readFileSync('/tmp/tech-result.json','utf8')) : {passed:false,status:'error',log:'Runner failed before checking. Open the Actions log.'};
+            result.workflow = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const branch = 'tech-progress';
+            try { await github.rest.git.getRef({...context.repo, ref:`heads/${branch}`}); }
+            catch (e) {
+              if (e.status !== 404) throw e;
+              const {data: ref} = await github.rest.git.getRef({...context.repo,ref:`heads/${context.payload.repository.default_branch}`});
+              try { await github.rest.git.createRef({...context.repo,ref:`refs/heads/${branch}`,sha:ref.object.sha}); }
+              catch (createError) { if (createError.status !== 422) throw createError; }
+            }
+            if (result.passed) {
+              if (!['qa','rd','go'].includes(input.course) || !/^(\d{2}|project-[a-z]+)$/.test(input.lesson)) throw new Error('Invalid course');
+              const lesson = JSON.parse(fs.readFileSync(`tech/data/${input.course}/${input.lesson}.json`,'utf8'));
+              const task = lesson.tasks.find(t => t.id === input.task);
+              if (!task || task.kind === 'manual') throw new Error('Invalid task');
+              const allowed = new Set(lesson.files.filter(f => f.editable).map(f => f.path));
+              const files = Object.fromEntries(task.files.filter(p => allowed.has(p) && typeof input.files[p] === 'string').map(p => [p,input.files[p]]));
+              result.acceptedAt = new Date().toISOString();
+              for (let attempt=0;attempt<4;attempt++) {
+                let current = null;
+                try { current = (await github.rest.repos.getContent({...context.repo,ref:branch,path:'tech-solutions/progress.json'})).data; }
+                catch (e) { if (e.status !== 404) throw e; }
+                const state = current ? JSON.parse(Buffer.from(current.content,'base64').toString('utf8')) : {version:1,drafts:{},completed:{}};
+                state.completed[`${input.course}/${input.task}`] = {files,kind:task.kind,time:result.acceptedAt};
+                try {
+                  const saved = await github.rest.repos.createOrUpdateFileContents({...context.repo,branch,path:'tech-solutions/progress.json',message:`Accept ${input.course}/${input.task}`,content:Buffer.from(JSON.stringify(state,null,2)).toString('base64'),...(current ? {sha:current.sha} : {})});
+                  result.commit = saved.data.commit.html_url;
+                  break;
+                } catch (e) { if (![409,422].includes(e.status) || attempt === 3) throw e; }
+              }
+            }
+            await github.rest.repos.createOrUpdateFileContents({...context.repo,branch,path:`tech-runs/${input.id}.json`,message:`Tech result ${input.id}`,content:Buffer.from(JSON.stringify(result)).toString('base64')});
