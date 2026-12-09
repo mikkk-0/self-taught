@@ -126,8 +126,8 @@ def execute(lesson, task_id, submissions, action='check', active=None):
     primary = next((p for p in task['files'] if p in allowed), None)
     if not primary:
         return dict(passed=False, log='Нет исполняемого файла.', status='error')
-    if action == 'run' and task['kind'] != 'tests' and lesson['course'] != 'go':
-        selected = active if active in files else primary
+    selected = active if active in files else primary
+    if action == 'run' and lesson['course'] != 'go' and (task['kind'] != 'tests' or selected != primary):
         if not selected.endswith('.py'):
             return dict(passed=False, log='Выбери Python-файл для запуска.', status='error')
         with tempfile.TemporaryDirectory(prefix='run-') as name:
@@ -140,7 +140,14 @@ def execute(lesson, task_id, submissions, action='check', active=None):
             sys.path.insert(0, str((work / selected).parent))
             try:
                 os.chdir(work)
-                exec(compile(files[selected], selected, 'exec'), {'__name__': '__main__', '__file__': str(work / selected)})
+                if lesson['course'] == 'rd' and primary.endswith('.py') and primary != selected:
+                    load('submission', work / primary)
+                if Path(selected).name.startswith('test_'):
+                    import pytest
+                    os.environ['PYTEST_DISABLE_PLUGIN_AUTOLOAD'] = '1'
+                    pytest.main(['-q','-p','no:cacheprovider','--tb=short',str(work / selected)])
+                else:
+                    exec(compile(files[selected], selected, 'exec'), {'__name__': '__main__', '__file__': str(work / selected)})
             finally:
                 os.chdir(previous)
                 sys.path.pop(0)

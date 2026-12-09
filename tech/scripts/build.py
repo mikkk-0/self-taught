@@ -58,6 +58,8 @@ def export():
         for doc in ['README.md', 'SYLLABUS.md', 'ENVIRONMENT.md', 'DIAGNOSTIC.md', 'QUICK_REFERENCE.md', 'PYTHON_BRIDGE.md', 'PRACTICE.md']:
             if (root / doc).is_file():
                 course['documents'][doc] = read(root / doc)
+        if (root/'sources/INDEX.md').is_file():
+            course['documents']['INDEX.md']=read(root/'sources/INDEX.md')
         for lecture in sorted((root / 'lectures').iterdir()):
             if not lecture.is_dir() or not lecture.name.isdigit():
                 continue
@@ -102,7 +104,7 @@ def export():
                     tid = num + letter
                     manual = letter == 'd'
                     path = prefix + 'student/' + tid + ('.md' if manual else '.py')
-                    task = dict(id=tid, title=info.get(tid, {}).get('title', 'Исследование и отчёт'), kind='manual' if manual else 'implementation', assignment=read(lecture / 'assignments' / (tid + '.md')), hint=read(lecture / 'hints' / (tid + '.md')), solution=read(lecture / 'solutions' / (tid + '.md')), files=[path], runtime='server' if not manual and 18 <= int(num) <= 24 else 'browser')
+                    task = dict(id=tid, title=info.get(tid, {}).get('title', 'Исследование и отчёт'), kind='manual' if manual else 'implementation', assignment=read(lecture / 'assignments' / (tid + '.md')), hint=read(lecture / 'hints' / (tid + '.md')), solution=read(lecture / 'solutions' / (tid + '.md')), files=[path], runtime='server' if int(num) >= 5 else 'browser')
                     lesson['files'].append(file(path, '# Наблюдения\n\n## Объяснение\n\n## Вывод\n' if manual else fresh_python(lecture / 'solutions' / (tid + '.py')), True))
                     if not manual:
                         task['solution'] += '\n\n```python\n' + read(lecture / 'solutions' / (tid + '.py')) + '\n```'

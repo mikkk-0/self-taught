@@ -67,6 +67,22 @@ class Grading(unittest.TestCase):
         self.assertFalse(result['passed'])
         self.assertIn('hello',result['log'])
 
+    def test_run_executes_selected_scratch_in_test_writing_task(self):
+        lesson=json.loads((SITE/'data/qa/01.json').read_text())
+        scratch=next(p for p in lesson['tasks'][0]['files'] if 'scratch' in p)
+        result=run(dict(lesson=lesson,task='01a',files={scratch:'import sut\nprint(sut.normalize(" A   B "))'},action='run',active=scratch))
+        self.assertEqual(result['status'],'ran')
+        self.assertIn('A B',result['log'])
+        self.assertFalse(result['passed'])
+
+    def test_rd_scratch_can_import_current_submission(self):
+        lesson=json.loads((SITE/'data/rd/01.json').read_text())
+        primary=lesson['tasks'][0]['files'][0]
+        scratch=next(p for p in lesson['tasks'][0]['files'] if 'scratch' in p)
+        result=run(dict(lesson=lesson,task='01a',files={primary:'def configs(*args):return 42',scratch:'import submission\nprint(submission.configs())'},action='run',active=scratch))
+        self.assertEqual(result['status'],'ran')
+        self.assertIn('42',result['log'])
+
 
 class InputBoundary(unittest.TestCase):
     def request(self):

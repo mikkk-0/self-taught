@@ -1,8 +1,8 @@
-import * as store from './storage.js?v=20261210-theme';
-import { renderMarkdown } from './markdown.js?v=20261210-theme';
-import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261210-theme';
-import * as runtime from './runtime.js?v=20261210-theme';
-import * as gh from './github.js?v=20261210-theme';
+import * as store from './storage.js?v=20261210-final';
+import { renderMarkdown } from './markdown.js?v=20261210-final';
+import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261210-final';
+import * as runtime from './runtime.js?v=20261210-final';
+import * as gh from './github.js?v=20261210-final';
 
 const $ = s => document.querySelector(s);
 const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -56,6 +56,8 @@ function render() {
 }
 function toggleReading() { readerOnly = !readerOnly; $('.shell').classList.toggle('reader-only', readerOnly); $('#fullscreen-reader').title = readerOnly ? 'Вернуть редактор' : 'Текст на весь экран'; $('#fullscreen-reader').setAttribute('aria-label', $('#fullscreen-reader').title); $('#fullscreen-reader').innerHTML = icon(readerOnly ? 'code' : 'expand'); }
 function bindWorkspace() {
+  const preview=document.createElement('button');preview.id='preview-markdown';preview.textContent='Предпросмотр';preview.title='Показать Markdown слева';$('#accepted-version').before(preview);
+  preview.onclick=()=>{const file=currentFile();if(!file?.path.endsWith('.md'))return;$('#reading').innerHTML='<div class="eyebrow">Предпросмотр твоего файла</div>'+renderMarkdown(file.editable?store.draft(course.id,file.path,file.content):file.content);$('#reader-scroll').scrollTop=0;};
   $('#reading').onclick = e => {
     const anchor=e.target.closest('a');
     if (!anchor) return;
@@ -103,8 +105,8 @@ function renderReading() {
       acceptResult(course.id, task.id, files, 'manual');
     };
   } else if (tab === 'hint') {
-    const parts = task.hint.split(/(?=^## )/m).filter(s => s.trim());
-    const visible = hintLevel.get(key) || 1;
+    const parts = task.hint.split(/^## /m.test(task.hint)?/(?=^## )/m:/(?=^\d+\. )/m).filter(s => s.trim());
+    const visible = hintLevel.get(key) || Math.min(2,parts.length);
     $('#reading').innerHTML = `<div class="eyebrow">${escape(task.id)} / подсказки</div>` + parts.slice(0, visible).map(renderMarkdown).join('') + (visible < parts.length ? '<button id="next-hint">Следующая подсказка →</button>' : '<p class="muted">Все подсказки открыты.</p>');
     if ($('#next-hint')) $('#next-hint').onclick = () => { hintLevel.set(key, visible + 1); renderReading(); };
   } else if (!visibleSolution.has(key)) {
@@ -119,6 +121,8 @@ function renderReading() {
 }
 function openMaterial(href) {
   const clean = href.split('#')[0];
+  if(clean.split('/').at(-1)==='lecture.md'){tab='lecture';renderReading();$('#reader-scroll').scrollTop=0;return;}
+  if(clean.includes('assignments/')&&clean.endsWith('/'+lesson.id+'.md')){tab='assignment';renderReading();$('#reader-scroll').scrollTop=0;return;}
   const file = lesson.files.find(f => f.path.endsWith(clean.replace(/^(\.\.\/)+/, '').replace(/^\.\//, '')) || f.path.endsWith('/' + clean.split('/').at(-1)));
   if (file) { activePath = file.path; renderFiles(); mobileCode = true; $('.shell').classList.add('mobile-code'); return; }
   const targetTask = lesson.tasks.find(t => clean.includes(t.id));
@@ -140,6 +144,7 @@ function renderFiles() {
   if (!file) return;
   $('#active-file').textContent = file.path.replace(`lectures/${lesson.id}/`, '');
   $('#reset-file').disabled = !file.editable;
+  $('#preview-markdown').hidden = !file.path.endsWith('.md');
   $('#accepted-version').hidden = !store.completed(course.id, task.id)?.files?.[file.path];
   openEditor($('#editor-host'), course.id, file, saved => { $('#editor-save').textContent = saved ? '● Черновик сохранён' : '● Ошибка сохранения'; });
   updateBusy();
@@ -186,7 +191,7 @@ async function navigate() {
   if (!selectedCourse?.lessons.some(l => l.id === match[2])) { location.hash = '#/'; return; }
   const key = `${match[1]}/${match[2]}`;
   try {
-    if (!cache.has(key)) { const response = await fetch(`./data/${key}.json`); if (!response.ok) throw Error(`Не удалось загрузить лекцию (${response.status}).`); cache.set(key, await response.json()); }
+    if (!cache.has(key)) { const response = await fetch(`./data/${key}.json?v=20261210-final`); if (!response.ok) throw Error(`Не удалось загрузить лекцию (${response.status}).`); cache.set(key, await response.json()); }
     if (generation !== routeGeneration) return;
     const next = cache.get(key), selectedTask = next.tasks.find(t => t.id === match[3]) || next.tasks[0];
     const changed = lesson?.id !== next.id || course?.id !== selectedCourse.id;
@@ -215,7 +220,7 @@ function bindSettings() {
 }
 async function init() {
   bindSettings();
-  try { const response = await fetch('./data/catalogue.json'); if (!response.ok) throw Error('Каталог недоступен.'); catalogue = await response.json(); await navigate(); }
+  try { const response = await fetch('./data/catalogue.json?v=20261210-final'); if (!response.ok) throw Error('Каталог недоступен.'); catalogue = await response.json(); await navigate(); }
   catch (error) { $('#app').innerHTML = `<main class="error-page"><h1>Не удалось открыть мастерскую</h1><p>${escape(error.message)}</p><button onclick="location.reload()">Повторить</button></main>`; }
   window.addEventListener('hashchange', navigate);
   window.addEventListener('tech-check', () => run('check')); window.addEventListener('tech-run', () => run('run'));

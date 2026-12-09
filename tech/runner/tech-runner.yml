@@ -121,7 +121,7 @@ jobs:
             if (!/^[a-f0-9-]{36}$/.test(input.id)) throw new Error('Invalid request ID');
             const result = fs.existsSync('/tmp/tech-result.json') ? JSON.parse(fs.readFileSync('/tmp/tech-result.json','utf8')) : {passed:false,status:'error',log:'Runner failed before checking. Open the Actions log.'};
             result.workflow = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const branch = 'tech-progress';
+            const branch = input.qa ? 'tech-qa-progress' : 'tech-progress';
             try { await github.rest.git.getRef({...context.repo, ref:`heads/${branch}`}); }
             catch (e) {
               if (e.status !== 404) throw e;
@@ -129,7 +129,7 @@ jobs:
               try { await github.rest.git.createRef({...context.repo,ref:`refs/heads/${branch}`,sha:ref.object.sha}); }
               catch (createError) { if (createError.status !== 422) throw createError; }
             }
-            if (result.passed && !input.qa) {
+            if (result.passed) {
               if (!['qa','rd','go'].includes(input.course) || !/^(\d{2}|project-[a-z]+)$/.test(input.lesson)) throw new Error('Invalid course');
               const lesson = JSON.parse(fs.readFileSync(`tech/data/${input.course}/${input.lesson}.json`,'utf8'));
               const task = lesson.tasks.find(t => t.id === input.task);

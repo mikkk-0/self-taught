@@ -23,7 +23,7 @@ def prepare_request(request):
         raise ValueError('Лекция не найдена')
     data = json.loads(path.read_text())
     selected = next((t for t in data['tasks'] if t['id'] == task), None)
-    if not selected or selected['kind'] == 'manual':
+    if not selected or (selected['kind'] == 'manual' and request.get('action','check') == 'check'):
         raise ValueError('Неизвестное кодовое задание')
     files = request.get('files')
     if not isinstance(files, dict) or len(files) > 40:

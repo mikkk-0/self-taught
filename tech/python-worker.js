@@ -9,8 +9,8 @@ self.onmessage = async ({ data }) => {
     for (const name of ['numpy', 'pandas', 'scipy', 'statsmodels', 'httpx']) {
       if (new RegExp(`(?:from|import)\\s+${name}\\b`).test(source)) packages.push(name);
     }
-    await py.loadPackage(packages);
-    const engine = await fetch('./runner/engine.py');
+    await py.loadPackage(packages, { messageCallback: text => self.postMessage({type:'status',text:'Загрузка Python: '+text}), errorCallback: text => self.postMessage({type:'status',text:'Библиотеки Python: '+text}) });
+    const engine = await fetch('./runner/engine.py?v=20261210-final');
     if (!engine.ok) throw new Error('Не удалось загрузить проверяющий модуль');
     py.FS.writeFile('/home/pyodide/engine.py', await engine.text());
     py.globals.set('payload_json', JSON.stringify(data));

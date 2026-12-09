@@ -1,5 +1,5 @@
-import { getState, mergeState, QA_MODE } from './storage.js?v=20261210-theme';
-const BRANCH = 'tech-progress';
+import { getState, mergeState, QA_MODE } from './storage.js?v=20261210-final';
+const BRANCH = QA_MODE ? 'tech-qa-progress' : 'tech-progress';
 const STATE_PATH = 'tech-solutions/progress.json';
 const savedRepo = localStorage.getItem('tech.github.repo');
 export let github = { repo: !savedRepo || savedRepo === 'mikkk-0/tcs-notes' ? 'mikkk-0/self-taught' : savedRepo, token: '' };

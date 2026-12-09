@@ -1,4 +1,4 @@
-import { github, dispatch, pollRun } from './github.js?v=20261210-theme';
+import { github, dispatch, pollRun } from './github.js?v=20261210-final';
 let worker = null, controller = null, cancelJob = null;
 let settings = { url: localStorage.getItem('tech.backend.url') || '', token: '', preferServer: localStorage.getItem('tech.backend.prefer') === 'true' };
 export const runtimeSettings = () => settings;
@@ -51,7 +51,7 @@ export function execute(payload, onStatus) {
         }
       }).catch(fail);
     } else {
-      worker = new Worker(new URL('./python-worker.js?v=20261210-theme', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./python-worker.js?v=20261210-final', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }) => data.type === 'status' ? onStatus(data.text) : finish(data);
       worker.onerror = event => fail(Error(event.message || 'Не удалось запустить Python. Проверь доступ к CDN или подключи GitHub и включи серверный режим.'));
       worker.postMessage(payload);
