@@ -121,7 +121,7 @@ jobs:
   review:
     if: github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).action == 'review'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     permissions:
       contents: write
     steps:
@@ -138,22 +138,22 @@ jobs:
         id: model-cache
         with:
           path: ${{ runner.temp }}/tech-ai-models
-          key: tech-review-qwen3-4b-instruct-2507-q4km-v1
+          key: tech-review-qwen35-9b-q4km-v1
       - name: Start local model server
         run: |
           mkdir -p "$RUNNER_TEMP/tech-ai-models"
-          docker run -d --name tech-review-model --cpus=4 --memory=7g --pids-limit=256 -p 127.0.0.1:11434:11434 -e OLLAMA_HOST=0.0.0.0 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -v "$RUNNER_TEMP/tech-ai-models:/root/.ollama" ollama/ollama:0.40.21
+          docker run -d --name tech-review-model --cpus=4 --memory=12g --memory-swap=12g --pids-limit=256 -p 127.0.0.1:11434:11434 -e OLLAMA_HOST=0.0.0.0 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -v "$RUNNER_TEMP/tech-ai-models:/root/.ollama" ollama/ollama:0.40.21
           for attempt in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:11434/api/version; then break; fi
             sleep 2
           done
           curl -fsS http://127.0.0.1:11434/api/version
-          docker exec tech-review-model ollama pull qwen3:4b-instruct-2507-q4_K_M
+          docker exec tech-review-model ollama pull qwen3.5:9b
       - uses: actions/cache/save@v4
         if: steps.model-cache.outputs.cache-hit != 'true'
         with:
           path: ${{ runner.temp }}/tech-ai-models
-          key: tech-review-qwen3-4b-instruct-2507-q4km-v1
+          key: tech-review-qwen35-9b-q4km-v1
       - name: Review report against assignment and reference
         env:
           SUBMISSION: ${{ inputs.submission }}

@@ -1,9 +1,9 @@
-import * as store from './storage.js?v=20261210-ai1';
-import { renderMarkdown } from './markdown.js?v=20261210-ai1';
-import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261210-ai1';
-import * as runtime from './runtime.js?v=20261210-ai1';
-import * as gh from './github.js?v=20261210-ai1';
-import { getReview, saveReview, isStale, reviewMarkdown } from './ai-review.js?v=20261210-ai1';
+import * as store from './storage.js?v=20261210-ai2';
+import { renderMarkdown } from './markdown.js?v=20261210-ai2';
+import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261210-ai2';
+import * as runtime from './runtime.js?v=20261210-ai2';
+import * as gh from './github.js?v=20261210-ai2';
+import { getReview, saveReview, isStale, reviewMarkdown } from './ai-review.js?v=20261210-ai2';
 
 const $ = s => document.querySelector(s);
 const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,7 +108,7 @@ function renderReading() {
   } else if (tab === 'review') {
     const record = getReview(course.id, task.id), files = store.acceptedFiles(lesson, task);
     const stale = record && isStale(record, files);
-    $('#reading').innerHTML = (record?.review ? renderMarkdown(reviewMarkdown(record)) : '<h2>Проверка письменного ответа</h2><p>Модель сверит отчёт с условием и рубрикой и предложит конкретные исправления. Для запуска подключи GitHub в «Окружении». Отдельный API-ключ не нужен.</p>') + (record ? `<div class="notice" id="review-stale" ${stale ? '' : 'hidden'}>После отправки ты изменил отчёт. Разбор относится к предыдущей версии.</div>` : '') + (record?.error ? '<div class="notice">' + escape(record.error) + '</div>' : '') + (record?.workflow?.startsWith('https://github.com/') ? `<p><a href="${escape(record.workflow)}" target="_blank" rel="noopener noreferrer">Открыть запуск в Actions ↗</a></p>` : '') + `<div class="manual-box"><p>${record?.job ? 'Проверка отправлена. После перезагрузки подключи GitHub и нажми «Получить результат» — повторный запуск модели не нужен.' : 'Qwen3 4B работает на временном runner в Actions. Обычно нужно несколько минут; первый запуск дольше. Зачёт ставится вручную.'}</p>${record?.job ? '<button id="resume-review">Получить результат</button>' : ''}<button id="start-review" ${busy ? 'disabled' : ''}>${record?.review ? 'Проверить новую версию' : 'Проверить с AI'}</button></div>`;
+    $('#reading').innerHTML = (record?.review ? renderMarkdown(reviewMarkdown(record)) : '<h2>Проверка письменного ответа</h2><p>Модель сверит отчёт с условием и рубрикой и предложит конкретные исправления. Для запуска подключи GitHub в «Окружении». Отдельный API-ключ не нужен.</p>') + (record ? `<div class="notice" id="review-stale" ${stale ? '' : 'hidden'}>После отправки ты изменил отчёт. Разбор относится к предыдущей версии.</div>` : '') + (record?.error ? '<div class="notice">' + escape(record.error) + '</div>' : '') + (record?.workflow?.startsWith('https://github.com/') ? `<p><a href="${escape(record.workflow)}" target="_blank" rel="noopener noreferrer">Открыть запуск в Actions ↗</a></p>` : '') + `<div class="manual-box"><p>${record?.job ? 'Проверка отправлена. После перезагрузки подключи GitHub и нажми «Получить результат» — повторный запуск модели не нужен.' : 'Qwen3.5 9B работает на временном runner в Actions. Обычно нужно несколько минут; первый запуск дольше. Зачёт ставится вручную.'}</p>${record?.job ? '<button id="resume-review">Получить результат</button>' : ''}<button id="start-review" ${busy ? 'disabled' : ''}>${record?.review ? 'Проверить новую версию' : 'Проверить с AI'}</button></div>`;
     $('#start-review').onclick = () => run('review');
     if ($('#resume-review')) { $('#resume-review').disabled = busy; $('#resume-review').onclick = () => run('review', record); }
   } else if (tab === 'hint') {
@@ -211,7 +211,7 @@ async function navigate() {
   if (!selectedCourse?.lessons.some(l => l.id === match[2])) { location.hash = '#/'; return; }
   const key = `${match[1]}/${match[2]}`;
   try {
-    if (!cache.has(key)) { const response = await fetch(`./data/${key}.json?v=20261210-ai1`); if (!response.ok) throw Error(`Не удалось загрузить лекцию (${response.status}).`); cache.set(key, await response.json()); }
+    if (!cache.has(key)) { const response = await fetch(`./data/${key}.json?v=20261210-ai2`); if (!response.ok) throw Error(`Не удалось загрузить лекцию (${response.status}).`); cache.set(key, await response.json()); }
     if (generation !== routeGeneration) return;
     const next = cache.get(key), selectedTask = next.tasks.find(t => t.id === match[3]) || next.tasks[0];
     const changed = lesson?.id !== next.id || course?.id !== selectedCourse.id;
@@ -240,7 +240,7 @@ function bindSettings() {
 }
 async function init() {
   bindSettings();
-  try { const response = await fetch('./data/catalogue.json?v=20261210-ai1'); if (!response.ok) throw Error('Каталог недоступен.'); catalogue = await response.json(); await navigate(); }
+  try { const response = await fetch('./data/catalogue.json?v=20261210-ai2'); if (!response.ok) throw Error('Каталог недоступен.'); catalogue = await response.json(); await navigate(); }
   catch (error) { $('#app').innerHTML = `<main class="error-page"><h1>Не удалось открыть мастерскую</h1><p>${escape(error.message)}</p><button onclick="location.reload()">Повторить</button></main>`; }
   window.addEventListener('hashchange', navigate);
   window.addEventListener('tech-check', () => run(task?.kind === 'manual' ? 'review' : 'check')); window.addEventListener('tech-run', () => run('run'));

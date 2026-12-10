@@ -1,4 +1,4 @@
-import { github, dispatch, pollRun } from './github.js?v=20261210-ai1';
+import { github, dispatch, pollRun } from './github.js?v=20261210-ai2';
 let worker = null, controller = null, cancelJob = null;
 let settings = { url: localStorage.getItem('tech.backend.url') || '', token: '', preferServer: localStorage.getItem('tech.backend.prefer') === 'true' };
 export const runtimeSettings = () => settings;
@@ -33,7 +33,7 @@ export function execute(payload, onStatus, onQueued = () => {}) {
     const finish = result => { if (settled) return; cleanup(); resolve(result); };
     const fail = error => { if (settled) return; cleanup(); reject(error); };
     cancelJob = () => fail(Error('Выполнение остановлено. Уже поставленный GitHub job можно отменить на странице Actions.'));
-    const timer = setTimeout(() => { controller?.abort(); fail(Error(remote && (reviewing || !settings.url) ? 'Время ожидания GitHub Actions истекло. Проверь журнал workflow; решение сохранено в черновике.' : 'Лимит времени превышен. Проверь циклы и ожидания; решение осталось в черновике.')); }, reviewing ? 27 * 60 * 1000 : remote && !settings.url ? 15 * 60 * 1000 : 180000);
+    const timer = setTimeout(() => { controller?.abort(); fail(Error(remote && (reviewing || !settings.url) ? 'Время ожидания GitHub Actions истекло. Проверь журнал workflow; решение сохранено в черновике.' : 'Лимит времени превышен. Проверь циклы и ожидания; решение осталось в черновике.')); }, reviewing ? 37 * 60 * 1000 : remote && !settings.url ? 15 * 60 * 1000 : 180000);
     if (remote && settings.url && !reviewing) {
       controller = new AbortController(); onStatus('Запускаю в изолированном окружении сервера…');
       const body = { course: payload.lesson.course, lesson: payload.lesson.id, task: payload.task, files: payload.files, action: payload.action, active: payload.active };
@@ -45,7 +45,7 @@ export function execute(payload, onStatus, onQueued = () => {}) {
       (payload.resumeJob ? Promise.resolve(payload.resumeJob) : dispatch(payload)).then(async job => {
         if (signal.aborted || settled) return;
         onQueued(job);
-        onStatus(`${reviewing ? 'AI-проверка в GitHub Actions. Модель загружается и читает отчёт; это может занять до 25 минут.' : 'Ожидаю GitHub Actions (обычно 1–3 минуты; первый запуск дольше).' }\nЖурнал: ${job.url}\nЗапрос: ${job.id}`);
+        onStatus(`${reviewing ? 'AI-проверка в GitHub Actions. Модель загружается и читает отчёт; это может занять до 35 минут.' : 'Ожидаю GitHub Actions (обычно 1–3 минуты; первый запуск дольше).' }\nЖурнал: ${job.url}\nЗапрос: ${job.id}`);
         while (!signal.aborted && !settled) {
           const result = await pollRun(job.id);
           if (signal.aborted) return;
@@ -54,7 +54,7 @@ export function execute(payload, onStatus, onQueued = () => {}) {
         }
       }).catch(fail);
     } else {
-      worker = new Worker(new URL('./python-worker.js?v=20261210-ai1', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./python-worker.js?v=20261210-ai2', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }) => data.type === 'status' ? onStatus(data.text) : finish(data);
       worker.onerror = event => fail(Error(event.message || 'Не удалось запустить Python. Проверь доступ к CDN или подключи GitHub и включи серверный режим.'));
       worker.postMessage(payload);

@@ -1,4 +1,4 @@
-import { getState, mergeState, QA_MODE } from './storage.js?v=20261210-ai1';
+import { getState, mergeState, QA_MODE } from './storage.js?v=20261210-ai2';
 const BRANCH = QA_MODE ? 'tech-qa-progress' : 'tech-progress';
 const STATE_PATH = 'tech-solutions/progress.json';
 const savedRepo = localStorage.getItem('tech.github.repo');

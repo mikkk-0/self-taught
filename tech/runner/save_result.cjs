@@ -12,6 +12,7 @@ catch (e) {
   try { await github.rest.git.createRef({...context.repo,ref:`refs/heads/${branch}`,sha:ref.object.sha}); }
   catch (createError) { if (createError.status !== 422) throw createError; }
 }
+if (result.passed && input.action === 'review') throw new Error('AI feedback cannot award automatic credit');
 if (result.passed) {
   if (!['qa','rd','go'].includes(input.course) || !/^(\d{2}|project-[a-z]+)$/.test(input.lesson)) throw new Error('Invalid course');
   const lesson = JSON.parse(fs.readFileSync(`tech/data/${input.course}/${input.lesson}.json`,'utf8'));
