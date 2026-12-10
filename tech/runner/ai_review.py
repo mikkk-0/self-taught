@@ -106,6 +106,25 @@ def validate_review(value, files):
     return result
 
 
+def correct_builtin_facts(result):
+    """Keep a known LLM overgeneralization out of Python string feedback.
+
+    These facts are deterministic (and checked against CPython in tests), so they
+    take precedence over a proposed model replacement. This is not a general
+    verifier of arbitrary claims made by the model.
+    """
+    for issue in result['issues']:
+        text = issue['problem'] + ' ' + issue['fix']
+        all_methods = re.search(r'(?:все|любые)\s+метод\w*.{0,45}возвраща', text, re.I)
+        split_is_string = re.search(r'\bsplit\b.{0,60}возвраща\w*\s+(?:нов\w+\s+)?строк', text, re.I)
+        if 'строк' in text.lower() and (all_methods or split_is_string):
+            issue['problem'] = 'Строки Python неизменяемы: методы не изменяют исходную строку. Тип результата зависит от метода.'
+            issue['fix'] = ('Заменить утверждение о строках на: «Строки Python неизменяемы. '
+                            'strip() и join() возвращают строки, split() возвращает список строк; '
+                            'исходная строка не изменяется».')
+    return result
+
+
 def review(request, send=None):
     context = prepare(request)
     schema = copy.deepcopy(SCHEMA)
@@ -166,6 +185,7 @@ def review(request, send=None):
         audit['messages'][1]['content'] = json.dumps(dict(context, draft_review=parsed), ensure_ascii=False)
         candidate = candidate_from(send(audit))
         parsed = validate_review(candidate, context['submission'])
+    parsed = correct_builtin_facts(parsed)
     return dict(passed=False, status='reviewed', model=MODEL, reviewPasses=passes, review=parsed, files=context['submission'],
                 reviewedAt=datetime.now(timezone.utc).isoformat(), log='AI-разбор готов. Открой вкладку «AI-разбор». Зачёт ставится вручную.')
 

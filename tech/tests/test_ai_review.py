@@ -118,6 +118,17 @@ class AIReviewTests(unittest.TestCase):
         self.assertIn('список', result['review']['issues'][0]['fix'])
         self.assertFalse(result['passed'])
 
+    def test_string_type_fact_guard_overrides_the_observed_live_model_error(self):
+        self.assertIsInstance(' a '.strip(), str)
+        self.assertIsInstance(' '.join(['a','b']), str)
+        self.assertIsInstance('a b'.split(), list)
+        value = ai.validate_review(response(), REQUEST['files'])
+        value['issues'][0]['problem'] = 'Строки неизменяемы; любые методы возвращают новые объекты.'
+        value['issues'][0]['fix'] = 'Методы strip, split, join возвращают новые строки.'
+        fixed = ai.correct_builtin_facts(value)['issues'][0]
+        self.assertIn('split() возвращает список строк', fixed['fix'])
+        self.assertNotIn('новые объекты', fixed['problem'])
+
     def test_only_selected_editable_reports_are_accepted(self):
         for changes in [dict(task='01a'), dict(lesson='../01'), dict(files={'../escape': 'x'}), dict(files={PATH: 'x'*14001})]:
             with self.assertRaises((ValueError, FileNotFoundError)):
