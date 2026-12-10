@@ -87,7 +87,7 @@ def validate_review(value, files):
         line = files[item['file']][:files[item['file']].index(quote)].count('\n') + 1 if quote else None
         result['issues'].append(dict(file=item['file'], quote=quote, line=line, problem=text(item.get('problem'), 12), fix=text(item.get('fix'), 12)))
     statuses = {c['status'] for c in result['criteria']}
-    if statuses & {'missing', 'incorrect'} and not result['issues']:
+    if (statuses & {'missing', 'incorrect'} or result['verdict'] == 'revise') and not result['issues']:
         raise ValueError('Модель нашла недочёты, но не объяснила, что исправить. Повтори проверку.')
     if result['issues'] or statuses & {'missing', 'incorrect'}:
         result['verdict'] = 'revise'

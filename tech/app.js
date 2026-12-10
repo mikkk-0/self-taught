@@ -108,7 +108,7 @@ function renderReading() {
   } else if (tab === 'review') {
     const record = getReview(course.id, task.id), files = store.acceptedFiles(lesson, task);
     const stale = record && isStale(record, files);
-    $('#reading').innerHTML = (record?.review ? renderMarkdown(reviewMarkdown(record)) : '<h2>Проверка письменного ответа</h2><p>Модель сверит отчёт с условием и рубрикой и предложит конкретные исправления. Для запуска подключи GitHub в «Окружении». Отдельный API-ключ не нужен.</p>') + (stale ? '<div class="notice">После отправки ты изменил отчёт. Разбор относится к предыдущей версии.</div>' : '') + (record?.error ? '<div class="notice">' + escape(record.error) + '</div>' : '') + `<div class="manual-box"><p>${record?.job ? 'Проверка отправлена. После перезагрузки подключи GitHub и нажми «Получить результат» — повторный запуск модели не нужен.' : 'Qwen3 4B работает на временном runner в Actions. Обычно нужно несколько минут; первый запуск дольше. Зачёт ставится вручную.'}</p>${record?.job ? '<button id="resume-review">Получить результат</button>' : ''}<button id="start-review" ${busy ? 'disabled' : ''}>${record?.review ? 'Проверить новую версию' : 'Проверить с AI'}</button></div>`;
+    $('#reading').innerHTML = (record?.review ? renderMarkdown(reviewMarkdown(record)) : '<h2>Проверка письменного ответа</h2><p>Модель сверит отчёт с условием и рубрикой и предложит конкретные исправления. Для запуска подключи GitHub в «Окружении». Отдельный API-ключ не нужен.</p>') + (record ? `<div class="notice" id="review-stale" ${stale ? '' : 'hidden'}>После отправки ты изменил отчёт. Разбор относится к предыдущей версии.</div>` : '') + (record?.error ? '<div class="notice">' + escape(record.error) + '</div>' : '') + (record?.workflow?.startsWith('https://github.com/') ? `<p><a href="${escape(record.workflow)}" target="_blank" rel="noopener noreferrer">Открыть запуск в Actions ↗</a></p>` : '') + `<div class="manual-box"><p>${record?.job ? 'Проверка отправлена. После перезагрузки подключи GitHub и нажми «Получить результат» — повторный запуск модели не нужен.' : 'Qwen3 4B работает на временном runner в Actions. Обычно нужно несколько минут; первый запуск дольше. Зачёт ставится вручную.'}</p>${record?.job ? '<button id="resume-review">Получить результат</button>' : ''}<button id="start-review" ${busy ? 'disabled' : ''}>${record?.review ? 'Проверить новую версию' : 'Проверить с AI'}</button></div>`;
     $('#start-review').onclick = () => run('review');
     if ($('#resume-review')) { $('#resume-review').disabled = busy; $('#resume-review').onclick = () => run('review', record); }
   } else if (tab === 'hint') {
@@ -153,7 +153,7 @@ function renderFiles() {
   $('#reset-file').disabled = !file.editable;
   $('#preview-markdown').hidden = !file.path.endsWith('.md');
   $('#accepted-version').hidden = !store.completed(course.id, task.id)?.files?.[file.path];
-  openEditor($('#editor-host'), course.id, file, saved => { $('#editor-save').textContent = saved ? '● Черновик сохранён' : '● Ошибка сохранения'; });
+  openEditor($('#editor-host'), course.id, file, saved => { $('#editor-save').textContent = saved ? '● Черновик сохранён' : '● Ошибка сохранения'; if ($('#review-stale')) $('#review-stale').hidden = !isStale(getReview(course.id, task.id), store.acceptedFiles(lesson, task)); });
   updateBusy();
 }
 function updateConsole() { if ($('#console-output')) { $('#console-output').textContent = log; $('#console-output').className = 'console-output ' + logKind; $('#console-state').textContent = logStatus; } }
@@ -184,6 +184,7 @@ async function run(action, resume = null) {
   const allFiles = store.snapshot(lesson), files = resume?.files || Object.fromEntries(task.files.filter(p => p in allFiles).map(p => [p, allFiles[p]])), accepted = { ...files };
   const reviewing = action === 'review';
   if (reviewing && task.kind !== 'manual') return;
+  if (reviewing && !resume && task.files.filter(p => p.endsWith('.md') && p in files).every(p => files[p].trim() === lesson.files.find(f => f.path === p).content.trim())) { toast('Сначала заполни письменный отчёт в редакторе.'); return; }
   if (reviewing && !gh.github.token) { toast('Подключи GitHub через «Окружение», затем нажми «Проверить с AI».', 9000); openSettings(); return; }
   if (resume?.repo && resume.repo !== gh.github.repo) { toast('Подключи тот же репозиторий: ' + resume.repo); return; }
   busy = true; log = 'Подготавливаю запуск…'; logKind = ''; logStatus = 'В РАБОТЕ'; updateConsole(); updateBusy();

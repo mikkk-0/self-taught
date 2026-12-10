@@ -39,3 +39,6 @@
 [data-theme=dark] .dialog-body p{color:#acb9a2}
 [data-theme=dark] .skip-link{color:#263020}
 [data-theme=dark] dialog::backdrop{background:#050a07b8}
+
+.reader-tabs{min-width:0}.reader-tab{white-space:nowrap;flex-shrink:0}.reader-toolbar>.icon-btn{flex-shrink:0}
+@media(max-width:600px){.code-toolbar select{max-width:85px}.code-toolbar button{padding:6px 7px;font-size:10px}}

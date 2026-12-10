@@ -35,3 +35,25 @@ test('backend URL validation rejects credential or insecure remote URLs', () => 
   assert.equal(runtime.runtimeSettings().url,'https://example.org');
   runtime.configureRuntime('','','');
 });
+
+
+test('AI review always uses Actions, resumes an existing request, and never invokes browser or custom backend', async () => {
+  const gh = await import('../github.js?v=20261210-ai1');
+  gh.configure('example/repo', 'test-token');
+  runtime.configureRuntime('https://custom.example', 'backend-secret', true);
+  const requests = [], queued = [], statuses = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({url, options});
+    const result = {passed:false,status:'reviewed',review:{verdict:'revise'}};
+    return Response.json({content:Buffer.from(JSON.stringify(result)).toString('base64')});
+  };
+  const result = await runtime.execute({...payload,action:'review',resumeJob:{id:'saved-request',url:'https://github.com/example/repo/actions'}}, text=>statuses.push(text),job=>queued.push(job));
+  assert.equal(result.status,'reviewed');
+  assert.equal(result.passed,false);
+  assert.equal(requests.length,1);
+  assert.match(requests[0].url,/api.github.com.*tech-runs\/saved-request/);
+  assert.equal(requests[0].options.method,'GET');
+  assert.equal(queued[0].id,'saved-request');
+  assert.match(statuses.at(-1),/AI-проверка/);
+  runtime.configureRuntime('', '', false);
+});
