@@ -2,6 +2,8 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
+import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('ai_review', ROOT / 'runner/ai_review.py')
@@ -68,6 +70,53 @@ class AIReviewTests(unittest.TestCase):
         self.assertEqual(ai.validate_review(value, REQUEST['files'])['verdict'], 'uncertain')
         value = response(); value['verdict'] = 'ready'
         self.assertEqual(ai.validate_review(value, REQUEST['files'])['verdict'], 'revise')
+
+    def test_nvidia_key_is_header_only_and_missing_key_never_calls_provider(self):
+        with patch.dict(ai.os.environ, {}, clear=True), patch.object(ai.urllib.request, 'urlopen') as call:
+            with self.assertRaisesRegex(ValueError, 'AI_REVIEW_API_KEY'):
+                ai.review(REQUEST)
+            call.assert_not_called()
+        class Reply:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self): return json.dumps(dict(choices=[dict(message=dict(content=json.dumps(response())), finish_reason='stop')])).encode()
+        def transport(req, timeout):
+            self.assertEqual(req.full_url, ai.ENDPOINT)
+            self.assertEqual(req.get_header('Authorization'), 'Bearer mock-nvidia-key')
+            self.assertNotIn(b'mock-nvidia-key', req.data)
+            self.assertEqual(json.loads(req.data)['model'], 'nvidia/nemotron-3-ultra-550b-a55b')
+            return Reply()
+        with patch.dict(ai.os.environ, {'AI_REVIEW_API_KEY':'mock-nvidia-key'}), patch.object(ai.urllib.request, 'urlopen', side_effect=transport):
+            result = ai.review(REQUEST)
+            self.assertEqual(result['status'], 'reviewed')
+            self.assertNotIn('mock-nvidia-key', json.dumps(result))
+
+    def test_ready_report_is_not_forced_to_have_issues_or_second_request(self):
+        calls = []
+        def send(payload):
+            calls.append(payload)
+            value = response(); value.update(verdict='ready', issues=[])
+            for criterion in value['criteria']: criterion['status'] = 'met'
+            return dict(choices=[dict(message=dict(content=json.dumps(value)), finish_reason='stop')])
+        result = ai.review(REQUEST, send)
+        self.assertEqual(result['review']['verdict'], 'ready')
+        self.assertEqual(result['reviewPasses'], 1)
+        self.assertEqual(len(calls), 1)
+
+    def test_proposed_fixes_get_separate_technical_audit(self):
+        calls = []
+        def send(payload):
+            calls.append(payload)
+            value = response()
+            if len(calls) == 1: value['issues'][0]['fix'] = 'Все методы строк возвращают новые строки.'
+            else:
+                self.assertIn('draft_review', payload['messages'][1]['content'])
+                value['issues'][0]['fix'] = 'Методы не изменяют исходную строку; split возвращает новый список.'
+            return dict(choices=[dict(message=dict(content=json.dumps(value)), finish_reason='stop')])
+        result = ai.review(REQUEST, send)
+        self.assertEqual(result['reviewPasses'], 2)
+        self.assertIn('список', result['review']['issues'][0]['fix'])
+        self.assertFalse(result['passed'])
 
     def test_only_selected_editable_reports_are_accepted(self):
         for changes in [dict(task='01a'), dict(lesson='../01'), dict(files={'../escape': 'x'}), dict(files={PATH: 'x'*14001})]:

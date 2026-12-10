@@ -123,7 +123,7 @@ def review(request, send=None):
             req = urllib.request.Request(ENDPOINT, data=json.dumps(body).encode(), headers={
                 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': 'Bearer ' + key})
             try:
-                with urllib.request.urlopen(req, timeout=240) as response:
+                with urllib.request.urlopen(req, timeout=180) as response:
                     return json.load(response)
             except urllib.error.HTTPError as exc:
                 hints = {401:'Проверь ключ NVIDIA в секрете AI_REVIEW_API_KEY.',
@@ -133,13 +133,15 @@ def review(request, send=None):
                          422:'NVIDIA отклонила формат запроса; открой журнал Actions.'}
                 raise ValueError(f'NVIDIA API {exc.code}. ' + hints.get(exc.code, 'Повтори позже или проверь доступность модели.')) from None
     response = send(payload)
-    choices = response.get('choices') or []
-    if not choices or choices[0].get('finish_reason') == 'length':
-        raise ValueError('Модель не завершила ответ. Сократи отчёт и повтори проверку.')
-    content = choices[0].get('message', {}).get('content') or ''
-    if content.startswith('```'):
-        content = re.sub(r'^```(?:json)?\s*|\s*```$', '', content)
-    candidate = json.loads(content)
+    def candidate_from(reply):
+        choices = reply.get('choices') or []
+        if not choices or choices[0].get('finish_reason') == 'length':
+            raise ValueError('Модель не завершила ответ. Сократи отчёт и повтори проверку.')
+        content = choices[0].get('message', {}).get('content') or ''
+        if content.startswith('```'):
+            content = re.sub(r'^```(?:json)?\s*|\s*```$', '', content)
+        return json.loads(content)
+    candidate = candidate_from(response)
     try:
         parsed = validate_review(candidate, context['submission'])
     except ValueError as exc:
@@ -147,7 +149,24 @@ def review(request, send=None):
         if request.get('qa') is True:
             result['diagnostic'] = candidate
         return result
-    return dict(passed=False, status='reviewed', model=MODEL, review=parsed, files=context['submission'],
+    passes = 1
+    if parsed['issues']:
+        passes = 2
+        # A separate pass checks the proposed fixes, not just the learner's answer.
+        audit = copy.deepcopy(payload)
+        audit['messages'][0]['content'] = (
+            'Это финальная техническая проверка черновика AI-разбора. '
+            'Сверь каждую претензию и каждое предлагаемое исправление с условием, '
+            'эталоном и семантикой языка. Удали претензии к уже корректному тексту. '
+            'Исправь ошибки в самих правках, неточные типы возвращаемых значений, '
+            'неверный вывод кода и чрезмерные обобщения «все», «всегда». '
+            'Например, неизменяемость строки не означает, что все её методы возвращают строку: '
+            'split возвращает список, а поиск — число. '
+            'Верни только окончательный JSON разбора по схеме ниже.\n' + payload['messages'][0]['content'])
+        audit['messages'][1]['content'] = json.dumps(dict(context, draft_review=parsed), ensure_ascii=False)
+        candidate = candidate_from(send(audit))
+        parsed = validate_review(candidate, context['submission'])
+    return dict(passed=False, status='reviewed', model=MODEL, reviewPasses=passes, review=parsed, files=context['submission'],
                 reviewedAt=datetime.now(timezone.utc).isoformat(), log='AI-разбор готов. Открой вкладку «AI-разбор». Зачёт ставится вручную.')
 
 
