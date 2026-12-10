@@ -13,11 +13,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tech-runner-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).id || github.ref }}
+  group: tech-runner-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).id || github.sha }}
   cancel-in-progress: false
 jobs:
   publish:
     if: github.event_name == 'push'
+    concurrency:
+      group: self-taught-pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -79,7 +82,7 @@ jobs:
         uses: actions/deploy-pages@v4
   run:
     needs: [publish]
-    if: always() && ((github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).action != 'review') || (github.event_name == 'push' && needs.publish.result == 'success'))
+    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).action != 'review') || (github.event_name == 'push' && needs.publish.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
