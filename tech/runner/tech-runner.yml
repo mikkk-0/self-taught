@@ -13,11 +13,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tech-runner-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).id || github.ref }}
+  group: tech-runner-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).id || github.sha }}
   cancel-in-progress: false
 jobs:
   publish:
     if: github.event_name == 'push'
+    concurrency:
+      group: self-taught-pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -79,7 +82,7 @@ jobs:
         uses: actions/deploy-pages@v4
   run:
     needs: [publish]
-    if: always() && ((github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).action != 'review') || (github.event_name == 'push' && needs.publish.result == 'success'))
+    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).action != 'review') || (github.event_name == 'push' && needs.publish.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -121,7 +124,7 @@ jobs:
   review:
     if: github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).action == 'review'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 8
     permissions:
       contents: write
     steps:
@@ -134,28 +137,9 @@ jobs:
           SUBMISSION: ${{ inputs.submission }}
         run: |
           python -c 'import json, os, sys; sys.path.insert(0,"tech/runner"); from ai_review import prepare; prepare(json.loads(os.environ["SUBMISSION"]))'
-      - uses: actions/cache/restore@v4
-        id: model-cache
-        with:
-          path: ${{ runner.temp }}/tech-ai-models
-          key: tech-review-qwen35-9b-q4km-v1
-      - name: Start local model server
-        run: |
-          mkdir -p "$RUNNER_TEMP/tech-ai-models"
-          docker run -d --name tech-review-model --cpus=4 --memory=12g --memory-swap=12g --pids-limit=256 -p 127.0.0.1:11434:11434 -e OLLAMA_HOST=0.0.0.0 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -v "$RUNNER_TEMP/tech-ai-models:/root/.ollama" ollama/ollama:0.40.21
-          for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:11434/api/version; then break; fi
-            sleep 2
-          done
-          curl -fsS http://127.0.0.1:11434/api/version
-          docker exec tech-review-model ollama pull qwen3.5:9b
-      - uses: actions/cache/save@v4
-        if: steps.model-cache.outputs.cache-hit != 'true'
-        with:
-          path: ${{ runner.temp }}/tech-ai-models
-          key: tech-review-qwen35-9b-q4km-v1
       - name: Review report against assignment and reference
         env:
+          AI_REVIEW_API_KEY: ${{ secrets.AI_REVIEW_API_KEY }}
           SUBMISSION: ${{ inputs.submission }}
         run: python tech/runner/ai_review.py
       - name: Save AI feedback
@@ -166,6 +150,3 @@ jobs:
         with:
           script: |
             await require('./tech/runner/save_result.cjs')({github, context});
-      - name: Stop model server
-        if: always()
-        run: docker rm -f tech-review-model || true

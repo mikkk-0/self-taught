@@ -1,4 +1,4 @@
-import { draft, saveDraft } from './storage.js?v=20261210-ai2';
+import { draft, saveDraft } from './storage.js?v=20261210-ai3';
 let editor, model, active, course, currentHost;
 let onChange = () => {};
 let serial = 0;

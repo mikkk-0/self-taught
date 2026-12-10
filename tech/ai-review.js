@@ -1,4 +1,4 @@
-import { QA_MODE } from './storage.js?v=20261210-ai2';
+import { QA_MODE } from './storage.js?v=20261210-ai3';
 const KEY = 'self-taught.tech.reviews.v1' + (QA_MODE ? '.qa' : '');
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { state = {}; }

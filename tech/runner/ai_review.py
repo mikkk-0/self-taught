@@ -1,14 +1,16 @@
-"""Read-only review of written assignments with a local Ollama model. No learner code runs."""
+"""Read-only written-assignment review through NVIDIA NIM. No learner code runs."""
 import json
+import copy
 import os
 from pathlib import Path
 import re
 import urllib.request
+import urllib.error
 from datetime import datetime, timezone
 
 SITE = Path(__file__).resolve().parents[1]
-MODEL = 'qwen3.5:9b'
-OLLAMA = 'http://127.0.0.1:11434'
+MODEL = 'nvidia/nemotron-3-ultra-550b-a55b'
+ENDPOINT = 'https://integrate.api.nvidia.com/v1/chat/completions'
 
 
 def obj(properties):
@@ -31,7 +33,7 @@ SYSTEM = '''Ты проверяешь письменное исследоват�
 Выдели 2–5 конкретных критериев только из условия и его рубрики. Авторский разбор — справка, допустимы другие корректные решения. Не требуй совпадения формулировок с автором. Не добавляй скрытых требований. Предполагай добросовестный ответ: если мысль уже присутствует, не проси добавить её заново. Не требуй формализма, отдельного раздела или примера, если условие этого не требует. Любую ошибку перед замечанием сверь с авторским разбором; совпадающий с разбором факт не объявляй неверным. Исправление само должно быть технически верным, а не только звучать правдоподобно. Пиши коротко: summary одно предложение, reason одно предложение, fix не более трёх предложений.
 Проверяй точность, объяснение механизма, полноту ответов и наличие требуемых свидетельств. Ты НЕ запускаешь код. Различай прогноз, приведённый учеником вывод и независимо подтверждённый запуск. Не утверждай, что проверил выполнение программы. Если нужна недоступная среда или данных недостаточно, ставь unverified/uncertain и объясни, какие данные нужны. Если явно требуется план, не требуй фактического запуска.
 Для каждого недочёта укажи существующий путь file, короткую ДОСЛОВНУЮ quote из сдаваемого файла, конкретную проблему problem и точное предлагаемое исправление fix: какую мысль/строку заменить на что или какой пример/вывод добавить. Для отсутствующего фрагмента quote="", а в fix укажи, что и куда добавить. Не пиши просто «улучши объяснение».
-verdict=ready допустим только когда все критерии met и issues пуст. При содержательной ошибке или недостающем ответе — revise. При невозможности надёжно оценить — uncertain. Ограничься четырьмя важнейшими замечаниями, не переписывай полный ответ ученика. Не раскрывай внутренние рассуждения. Схема ответа:
+Корректный полный ответ должен получить verdict=ready и issues=[]. Не придумывай замечания ради заполнения массива. verdict=ready допустим только когда все критерии met и issues пуст. При содержательной ошибке или недостающем ответе — revise. При невозможности надёжно оценить — uncertain. Ограничься четырьмя важнейшими замечаниями, не переписывай полный ответ ученика. Не раскрывай внутренние рассуждения. Схема ответа:
 '''
 
 
@@ -59,7 +61,7 @@ def prepare(request):
     fixtures = {f['path']: f['content'] for f in data['files'] if f['path'] in task['files'] and not f['editable']}
     context = dict(assignment=task['assignment'], reference=task['solution'], fixtures=fixtures, submission=files)
     if len(json.dumps(context, ensure_ascii=False)) > 24000:
-        raise ValueError('Контекст задания слишком велик для локальной модели; оставлена ручная самопроверка')
+        raise ValueError('Контекст задания слишком велик для AI-проверки; оставлена ручная самопроверка')
     return context
 
 
@@ -79,7 +81,15 @@ def validate_review(value, files):
             raise ValueError('Неверный критерий в ответе модели')
         result['criteria'].append(dict(criterion=text(item.get('criterion')), status=item['status'], reason=text(item.get('reason'))))
     for item in issues:
-        if not isinstance(item, dict) or item.get('file') not in files:
+        if not isinstance(item, dict):
+            raise ValueError('Модель сослалась на отсутствующий файл. Повтори проверку.')
+        item = dict(item)
+        path = item.get('file')
+        if path not in files and isinstance(path, str) and path:
+            matches = [p for p in files if p.endswith('/' + path.removeprefix('./'))]
+            if len(matches) == 1:
+                item['file'] = matches[0]
+        if item.get('file') not in files:
             raise ValueError('Модель сослалась на отсутствующий файл. Повтори проверку.')
         quote = item.get('quote')
         if not isinstance(quote, str) or len(quote) > 1000 or (quote and quote not in files[item['file']]):
@@ -98,19 +108,45 @@ def validate_review(value, files):
 
 def review(request, send=None):
     context = prepare(request)
-    payload = dict(model=MODEL, stream=False, think=False, format=SCHEMA, keep_alive=0,
-                   options=dict(temperature=0, num_ctx=16384, num_predict=1400, num_thread=4),
-                   messages=[dict(role='system', content=SYSTEM + json.dumps(SCHEMA, ensure_ascii=False)),
+    schema = copy.deepcopy(SCHEMA)
+    schema['properties']['issues']['items']['properties']['file'] = dict(type='string', enum=list(context['submission']))
+    payload = dict(model=MODEL, stream=False, temperature=0.2, max_tokens=6144,
+                   reasoning_effort='medium', reasoning_budget=2048,
+                   response_format=dict(type='json_object'),
+                   messages=[dict(role='system', content=SYSTEM + json.dumps(schema, ensure_ascii=False)),
                              dict(role='user', content=json.dumps(context, ensure_ascii=False))])
     if send is None:
+        key = os.environ.get('AI_REVIEW_API_KEY', '').strip()
+        if not key:
+            raise ValueError('Добавь ключ NVIDIA в GitHub Secret AI_REVIEW_API_KEY. Ключ в настройках сайта — только для GitHub.')
         def send(body):
-            req = urllib.request.Request(OLLAMA + '/api/chat', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
-            with urllib.request.urlopen(req, timeout=900) as response:
-                return json.load(response)
+            req = urllib.request.Request(ENDPOINT, data=json.dumps(body).encode(), headers={
+                'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': 'Bearer ' + key})
+            try:
+                with urllib.request.urlopen(req, timeout=240) as response:
+                    return json.load(response)
+            except urllib.error.HTTPError as exc:
+                hints = {401:'Проверь ключ NVIDIA в секрете AI_REVIEW_API_KEY.',
+                         403:'У ключа нет доступа к Nemotron 3 Ultra.',
+                         429:'Лимит NVIDIA исчерпан; повтори позже.',
+                         402:'Проверь доступные квоты NVIDIA.',
+                         422:'NVIDIA отклонила формат запроса; открой журнал Actions.'}
+                raise ValueError(f'NVIDIA API {exc.code}. ' + hints.get(exc.code, 'Повтори позже или проверь доступность модели.')) from None
     response = send(payload)
-    if response.get('done_reason') == 'length':
-        raise ValueError('Модель не уложилась в размер ответа. Сократи отчёт и повтори проверку.')
-    parsed = validate_review(json.loads(response['message']['content']), context['submission'])
+    choices = response.get('choices') or []
+    if not choices or choices[0].get('finish_reason') == 'length':
+        raise ValueError('Модель не завершила ответ. Сократи отчёт и повтори проверку.')
+    content = choices[0].get('message', {}).get('content') or ''
+    if content.startswith('```'):
+        content = re.sub(r'^```(?:json)?\s*|\s*```$', '', content)
+    candidate = json.loads(content)
+    try:
+        parsed = validate_review(candidate, context['submission'])
+    except ValueError as exc:
+        result = dict(passed=False, status='error', model=MODEL, log=f'AI-проверка не завершена: {exc}')
+        if request.get('qa') is True:
+            result['diagnostic'] = candidate
+        return result
     return dict(passed=False, status='reviewed', model=MODEL, review=parsed, files=context['submission'],
                 reviewedAt=datetime.now(timezone.utc).isoformat(), log='AI-разбор готов. Открой вкладку «AI-разбор». Зачёт ставится вручную.')
 

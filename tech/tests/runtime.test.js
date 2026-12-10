@@ -38,7 +38,7 @@ test('backend URL validation rejects credential or insecure remote URLs', () => 
 
 
 test('AI review always uses Actions, resumes an existing request, and never invokes browser or custom backend', async () => {
-  const gh = await import('../github.js?v=20261210-ai2');
+  const gh = await import('../github.js?v=20261210-ai3');
   gh.configure('example/repo', 'test-token');
   runtime.configureRuntime('https://custom.example', 'backend-secret', true);
   const requests = [], queued = [], statuses = [];

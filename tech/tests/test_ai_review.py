@@ -30,7 +30,7 @@ class AIReviewTests(unittest.TestCase):
         captured = []
         def send(payload):
             captured.append(payload)
-            return dict(message=dict(content=json.dumps(response())))
+            return dict(choices=[dict(message=dict(content=json.dumps(response())), finish_reason='stop')])
         result = ai.review(REQUEST, send=send)
         self.assertFalse(result['passed'])
         self.assertEqual(result['status'], 'reviewed')
@@ -46,6 +46,21 @@ class AIReviewTests(unittest.TestCase):
         value = response(); value['issues'] = []
         with self.assertRaisesRegex(ValueError, 'не объяснила'):
             ai.validate_review(value, REQUEST['files'])
+
+    def test_unambiguous_relative_paths_are_normalized_and_output_schema_lists_real_files(self):
+        value = response(); value['issues'][0]['file'] = 'student/01d/analysis.md'
+        self.assertEqual(ai.validate_review(value, REQUEST['files'])['issues'][0]['file'], PATH)
+        def send(payload):
+            paths = json.loads(payload['messages'][0]['content'].split('Схема ответа:')[1])['properties']['issues']['items']['properties']['file']['enum']
+            self.assertEqual(paths, [PATH])
+            self.assertNotIn('enum', json.loads(payload['messages'][0]['content'].split('Схема ответа:')[1])['properties']['summary'])
+            self.assertNotIn('enum', json.loads(payload['messages'][0]['content'].split('Схема ответа:')[1])['properties']['issues']['items']['properties']['fix'])
+            value = response(); value['issues'][0]['file'] = 'invented.md'
+            return dict(choices=[dict(message=dict(content=json.dumps(value)), finish_reason='stop')])
+        result = ai.review(dict(REQUEST, qa=True), send)
+        self.assertFalse(result['passed'])
+        self.assertEqual(result['status'], 'error')
+        self.assertIn('diagnostic', result)
 
     def test_unverified_is_never_ready_and_contradictions_are_downgraded(self):
         value = response(); value.update(verdict='ready', issues=[])
