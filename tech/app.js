@@ -1,8 +1,9 @@
-import * as store from './storage.js?v=20261210-final';
-import { renderMarkdown } from './markdown.js?v=20261210-final';
-import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261210-final';
-import * as runtime from './runtime.js?v=20261210-final';
-import * as gh from './github.js?v=20261210-final';
+import * as store from './storage.js?v=20261210-ai1';
+import { renderMarkdown } from './markdown.js?v=20261210-ai1';
+import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261210-ai1';
+import * as runtime from './runtime.js?v=20261210-ai1';
+import * as gh from './github.js?v=20261210-ai1';
+import { getReview, saveReview, isStale, reviewMarkdown } from './ai-review.js?v=20261210-ai1';
 
 const $ = s => document.querySelector(s);
 const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,7 +42,7 @@ function home() {
   return `<main class="home" id="content"><div class="home-inner"><div class="home-intro"><div><div class="eyebrow">Самостоятельно — не значит вслепую</div><h1>Понять. Написать.<br>Проверить.</h1><p>Лекции и код в одном окне. Читай в своём темпе,<br class="wide-only"> разбирайся на практике и возвращайся к своим решениям.</p></div><div class="work-note"><span>WORKSPACE / 01</span>54 лекции, три направления.<br>Никаких дедлайнов.<br>Прогресс — за решённые задачи.</div></div><div class="section-title"><strong>Курсы</strong><span>ВЫБЕРИ НАПРАВЛЕНИЕ ↙</span></div><div class="course-grid">${catalogue.map(c => { const p = progress(c); const last = store.getState().last; const link = last?.startsWith(`#/course/${c.id}/`) ? last : route(c.id, c.lessons[0].id); return `<a class="course-card" href="${escape(link)}"><div class="card-top"><span>${escape(c.label)}</span><span class="course-glyph">${c.id === 'qa' ? '✓' : c.id === 'rd' ? 'ƒ(x)' : 'go'}</span></div><h2>${escape(c.headline)}</h2><p>${escape(c.description)}</p><div class="card-meta"><span>${c.lessons.filter(l => /^\d+$/.test(l.id)).length} лекций · ${c.lessons.filter(l => l.id.startsWith('project-')).length} ${c.lessons.filter(l => l.id.startsWith('project-')).length === 1 ? 'проект' : 'проекта'}</span><span>${p.done}/${p.total}</span></div><div class="course-progress"><span style="width:${p.percent}%"></span></div><div class="card-action"><span>${p.done || last?.startsWith(`#/course/${c.id}/`) ? 'Продолжить курс' : 'Открыть курс'}</span>${icon('arrow')}</div></a>`; }).join('')}</div><div class="home-bottom"><article>${icon('book')}<div><b>Достаточно одной вкладки</b>Конспект, задания и подсказки рядом с редактором.</div></article><article>${icon('check')}<div><b>Проверка по делу</b>Контрактные тесты и проверка тестов на дефектных реализациях.</div></article><article>${icon('save')}<div><b>Работа остаётся твоей</b>Автосохранение, экспорт и история решений в GitHub.</div></article></div><div class="home-footer"><span>self-taught / technical courses</span><span>Python — в браузере · Go и тяжёлые задачи — GitHub Actions</span></div></div></main>`;
 }
 function workspace() {
-  return `<main class="workspace" id="content"><section class="reader" aria-label="Учебные материалы"><div class="reader-toolbar"><div class="reader-tabs" role="tablist" aria-label="Материалы">${[['lecture', 'Лекция'], ['assignment', 'Задание'], ['hint', 'Подсказки'], ['solution', 'Разбор']].map(([id, name]) => `<button role="tab" class="reader-tab ${tab === id ? 'active' : ''}" aria-selected="${tab === id}" data-tab="${id}">${name}</button>`).join('')}</div><button class="icon-btn" id="fullscreen-reader" title="${readerOnly ? 'Вернуть редактор' : 'Текст на весь экран'}" aria-label="${readerOnly ? 'Вернуть редактор' : 'Текст на весь экран'}">${icon(readerOnly ? 'code' : 'expand')}</button></div><div class="task-strip">${lesson.tasks.map(t => `<button class="task-chip ${t.id === task.id ? 'active' : ''} ${store.completed(course.id, t.id) ? 'solved' : ''}" data-task="${escape(t.id)}" title="${escape(t.title)}">${escape(t.id)}</button>`).join('')}<span class="task-kind">${task.kind === 'manual' ? 'Исследование' : task.kind === 'tests' ? 'Напиши тесты' : 'Напиши код'}</span></div><div class="reader-scroll" id="reader-scroll"><article class="reading" id="reading"></article></div><div class="reader-footer"><button id="previous-lesson" ${course.lessons[0].id === lesson.id ? 'disabled' : ''}>← Назад</button><span class="muted">${lesson.id.startsWith('project-') ? 'Проект' : 'Лекция ' + lesson.id} / ${course.lessons.length}</span><span class="spacer"></span><button id="next-lesson" ${course.lessons.at(-1).id === lesson.id ? 'disabled' : ''}>Следующая →</button></div></section><div class="splitter" id="splitter" role="separator" aria-label="Ширина текста" aria-orientation="vertical" aria-valuenow="50" tabindex="0"></div><section class="code-panel" aria-label="Редактор и запуск"><div class="code-toolbar"><label>${icon('code')}<select id="runtime-select" aria-label="Окружение запуска"><option value="auto" ${!runtime.runtimeSettings().preferServer ? 'selected' : ''}>Авто · ${task.runtime === 'browser' ? 'Python WASM' : 'GitHub Actions'}</option><option value="server" ${runtime.runtimeSettings().preferServer ? 'selected' : ''}>${runtime.runtimeSettings().url ? 'Свой сервер' : 'GitHub Actions'}</option></select></label><div class="actions"><button id="run-code" ${busy ? 'disabled' : ''}>${icon('play')} Запустить</button><button id="check-code" class="primary" ${busy || task.kind === 'manual' ? 'disabled' : ''}>${icon('check')} Проверить</button></div></div><div class="editor-area"><nav class="file-tree" aria-label="Файлы задания" id="file-tree"></nav><div class="editor-wrap"><div class="file-tabs"><span id="active-file" class="path"></span><button id="accepted-version" title="Открыть последнюю зачтённую версию">Зачтённая версия</button><button id="reset-file" title="Вернуть стартовый код">↺</button></div><div class="editor-host" id="editor-host"></div></div></div><section class="console" aria-label="Вывод программы"><div class="console-head"><span>КОНСОЛЬ</span><span class="console-state" id="console-state">${escape(logStatus)}</span><span class="spacer"></span><button id="stop-code" ${!busy ? 'hidden' : ''}>■ Стоп</button><button id="clear-console" title="Очистить консоль">Очистить</button></div><pre class="console-output ${logKind}" id="console-output" role="log" aria-live="polite"></pre></section><div class="editor-status"><span id="editor-save">● Автосохранение</span><span class="spacer"></span><span id="cursor">Ln 1, Col 1</span><span>UTF-8</span><span>${course.id === 'go' ? 'Go' : 'Python'}</span></div></section></main>`;
+  return `<main class="workspace" id="content"><section class="reader" aria-label="Учебные материалы"><div class="reader-toolbar"><div class="reader-tabs" role="tablist" aria-label="Материалы">${[['lecture', 'Лекция'], ['assignment', 'Задание'], ['hint', 'Подсказки'], ['solution', 'Разбор'], ...(task.kind === 'manual' ? [['review', 'AI-разбор']] : [])].map(([id, name]) => `<button role="tab" class="reader-tab ${tab === id ? 'active' : ''}" aria-selected="${tab === id}" data-tab="${id}">${name}</button>`).join('')}</div><button class="icon-btn" id="fullscreen-reader" title="${readerOnly ? 'Вернуть редактор' : 'Текст на весь экран'}" aria-label="${readerOnly ? 'Вернуть редактор' : 'Текст на весь экран'}">${icon(readerOnly ? 'code' : 'expand')}</button></div><div class="task-strip">${lesson.tasks.map(t => `<button class="task-chip ${t.id === task.id ? 'active' : ''} ${store.completed(course.id, t.id) ? 'solved' : ''}" data-task="${escape(t.id)}" title="${escape(t.title)}">${escape(t.id)}</button>`).join('')}<span class="task-kind">${task.kind === 'manual' ? 'Исследование' : task.kind === 'tests' ? 'Напиши тесты' : 'Напиши код'}</span></div><div class="reader-scroll" id="reader-scroll"><article class="reading" id="reading"></article></div><div class="reader-footer"><button id="previous-lesson" ${course.lessons[0].id === lesson.id ? 'disabled' : ''}>← Назад</button><span class="muted">${lesson.id.startsWith('project-') ? 'Проект' : 'Лекция ' + lesson.id} / ${course.lessons.length}</span><span class="spacer"></span><button id="next-lesson" ${course.lessons.at(-1).id === lesson.id ? 'disabled' : ''}>Следующая →</button></div></section><div class="splitter" id="splitter" role="separator" aria-label="Ширина текста" aria-orientation="vertical" aria-valuenow="50" tabindex="0"></div><section class="code-panel" aria-label="Редактор и запуск"><div class="code-toolbar"><label>${icon('code')}<select id="runtime-select" aria-label="Окружение запуска"><option value="auto" ${!runtime.runtimeSettings().preferServer ? 'selected' : ''}>Авто · ${task.runtime === 'browser' ? 'Python WASM' : 'GitHub Actions'}</option><option value="server" ${runtime.runtimeSettings().preferServer ? 'selected' : ''}>${runtime.runtimeSettings().url ? 'Свой сервер' : 'GitHub Actions'}</option></select></label><div class="actions"><button id="run-code" ${busy ? 'disabled' : ''}>${icon('play')} Запустить</button><button id="check-code" class="primary" ${busy ? 'disabled' : ''}>${icon('check')} ${task.kind === 'manual' ? 'Проверить с AI' : 'Проверить'}</button></div></div><div class="editor-area"><nav class="file-tree" aria-label="Файлы задания" id="file-tree"></nav><div class="editor-wrap"><div class="file-tabs"><span id="active-file" class="path"></span><button id="accepted-version" title="Открыть последнюю зачтённую версию">Зачтённая версия</button><button id="reset-file" title="Вернуть стартовый код">↺</button></div><div class="editor-host" id="editor-host"></div></div></div><section class="console" aria-label="Вывод программы"><div class="console-head"><span>КОНСОЛЬ</span><span class="console-state" id="console-state">${escape(logStatus)}</span><span class="spacer"></span><button id="stop-code" ${!busy ? 'hidden' : ''}>■ Стоп</button><button id="clear-console" title="Очистить консоль">Очистить</button></div><pre class="console-output ${logKind}" id="console-output" role="log" aria-live="polite"></pre></section><div class="editor-status"><span id="editor-save">● Автосохранение</span><span class="spacer"></span><span id="cursor">Ln 1, Col 1</span><span>UTF-8</span><span>${course.id === 'go' ? 'Go' : 'Python'}</span></div></section></main>`;
 }
 function render() {
   disposeEditor();
@@ -69,7 +70,7 @@ function bindWorkspace() {
   document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => { tab = button.dataset.tab; renderReading(); $('#reader-scroll').scrollTop = 0; });
   document.querySelectorAll('[data-task]').forEach(button => button.onclick = () => { tab = 'assignment'; location.hash = route(course.id, lesson.id, button.dataset.task); });
   $('#fullscreen-reader').onclick = toggleReading;
-  $('#run-code').onclick = () => run('run'); $('#check-code').onclick = () => run('check');
+  $('#run-code').onclick = () => run('run'); $('#check-code').onclick = () => run(task.kind === 'manual' ? 'review' : 'check');
   $('#stop-code').onclick = () => runtime.stop();
   $('#clear-console').onclick = () => { log = ''; logKind = ''; updateConsole(); };
   $('#previous-lesson').onclick = () => moveLesson(-1); $('#next-lesson').onclick = () => moveLesson(1);
@@ -104,6 +105,12 @@ function renderReading() {
       if (Object.entries(files).every(([p, content]) => content.trim() === lesson.files.find(f => f.path === p).content.trim())) { toast('Сначала заполни отчёт в редакторе.'); return; }
       acceptResult(course.id, task.id, files, 'manual');
     };
+  } else if (tab === 'review') {
+    const record = getReview(course.id, task.id), files = store.acceptedFiles(lesson, task);
+    const stale = record && isStale(record, files);
+    $('#reading').innerHTML = (record?.review ? renderMarkdown(reviewMarkdown(record)) : '<h2>Проверка письменного ответа</h2><p>Модель сверит отчёт с условием и рубрикой и предложит конкретные исправления. Для запуска подключи GitHub в «Окружении». Отдельный API-ключ не нужен.</p>') + (stale ? '<div class="notice">После отправки ты изменил отчёт. Разбор относится к предыдущей версии.</div>' : '') + (record?.error ? '<div class="notice">' + escape(record.error) + '</div>' : '') + `<div class="manual-box"><p>${record?.job ? 'Проверка отправлена. После перезагрузки подключи GitHub и нажми «Получить результат» — повторный запуск модели не нужен.' : 'Qwen3 4B работает на временном runner в Actions. Обычно нужно несколько минут; первый запуск дольше. Зачёт ставится вручную.'}</p>${record?.job ? '<button id="resume-review">Получить результат</button>' : ''}<button id="start-review" ${busy ? 'disabled' : ''}>${record?.review ? 'Проверить новую версию' : 'Проверить с AI'}</button></div>`;
+    $('#start-review').onclick = () => run('review');
+    if ($('#resume-review')) { $('#resume-review').disabled = busy; $('#resume-review').onclick = () => run('review', record); }
   } else if (tab === 'hint') {
     const parts = task.hint.split(/^## /m.test(task.hint)?/(?=^## )/m:/(?=^\d+\. )/m).filter(s => s.trim());
     const visible = hintLevel.get(key) || Math.min(2,parts.length);
@@ -150,7 +157,7 @@ function renderFiles() {
   updateBusy();
 }
 function updateConsole() { if ($('#console-output')) { $('#console-output').textContent = log; $('#console-output').className = 'console-output ' + logKind; $('#console-state').textContent = logStatus; } }
-function updateBusy() { if ($('#run-code')) { $('#run-code').disabled = busy || viewingAccepted; $('#check-code').disabled = busy || viewingAccepted || task.kind === 'manual'; $('#stop-code').hidden = !busy; } }
+function updateBusy() { if ($('#run-code')) { $('#run-code').disabled = busy || viewingAccepted; $('#check-code').disabled = busy || viewingAccepted; for (const id of ['start-review', 'resume-review', 'mark-manual']) if ($('#'+id)) $('#'+id).disabled = busy; $('#stop-code').hidden = !busy; } }
 async function acceptResult(courseId, taskId, files, kind, savedCommit=null, savedTime=undefined) {
   const record = store.accept(courseId, taskId, files, kind, savedTime);
   toast(!record.persisted ? 'Зачёт получен, но хранилище браузера недоступно. Скачай резервную копию или сохрани в GitHub.' : kind === 'manual' ? 'Отчёт отмечен выполненным. Версия сохранена.' : 'Задание решено. Зачтённая версия сохранена.');
@@ -171,13 +178,25 @@ async function acceptResult(courseId, taskId, files, kind, savedCommit=null, sav
     catch (e) { toast('Код сохранён в браузере. GitHub: ' + e.message, 10000); }
   }
 }
-async function run(action) {
+async function run(action, resume = null) {
   if (!lesson || busy || (action === 'check' && task.kind === 'manual')) return;
   const originCourse = course.id, originTask = task.id, originKind = task.kind;
-  const allFiles = store.snapshot(lesson), files = Object.fromEntries(task.files.filter(p => p in allFiles).map(p => [p, allFiles[p]])), accepted = { ...files };
+  const allFiles = store.snapshot(lesson), files = resume?.files || Object.fromEntries(task.files.filter(p => p in allFiles).map(p => [p, allFiles[p]])), accepted = { ...files };
+  const reviewing = action === 'review';
+  if (reviewing && task.kind !== 'manual') return;
+  if (reviewing && !gh.github.token) { toast('Подключи GitHub через «Окружение», затем нажми «Проверить с AI».', 9000); openSettings(); return; }
+  if (resume?.repo && resume.repo !== gh.github.repo) { toast('Подключи тот же репозиторий: ' + resume.repo); return; }
   busy = true; log = 'Подготавливаю запуск…'; logKind = ''; logStatus = 'В РАБОТЕ'; updateConsole(); updateBusy();
   try {
-    const result = await runtime.execute({ lesson, task: task.id, files, action, active: activePath }, text => { log = text; updateConsole(); });
+    const result = await runtime.execute({ lesson, task: task.id, files, action, active: activePath, ...(resume?.job ? {resumeJob: resume.job} : {}) }, text => { log = text; updateConsole(); }, job => {
+      if (reviewing) { saveReview(originCourse, originTask, { job, repo: gh.github.repo, files, time: new Date().toISOString() }); if (course?.id === originCourse && task?.id === originTask) { tab = 'review'; renderReading(); } }
+    });
+    if (reviewing) {
+      const record = result.review ? result : { error: result.log || 'Проверка не завершена.', files };
+      saveReview(originCourse, originTask, { ...record, repo: gh.github.repo, workflow: result.workflow });
+      if (course?.id === originCourse && task?.id === originTask) { tab = 'review'; renderReading(); }
+      log = result.log; logKind = result.review ? '' : 'error'; logStatus = result.review ? 'AI-РАЗБОР ГОТОВ' : 'ОШИБКА AI'; return;
+    }
     log = `${originCourse.toUpperCase()} / ${originTask}\n\n` + (result.log || (result.passed ? 'Все проверки пройдены.' : 'Программа завершилась без вывода.')); logKind = result.passed ? 'success' : result.status === 'ran' ? '' : 'error'; logStatus = result.passed ? 'PASS' : result.status === 'ran' ? 'ЗАВЕРШЕНО' : 'НЕ ЗАЧТЕНО';
     if (result.passed && action === 'check') await acceptResult(originCourse, originTask, accepted, originKind, result.commit, result.acceptedAt);
   } catch (error) { log = error.message; logKind = 'error'; logStatus = 'ОСТАНОВЛЕНО'; }
@@ -191,7 +210,7 @@ async function navigate() {
   if (!selectedCourse?.lessons.some(l => l.id === match[2])) { location.hash = '#/'; return; }
   const key = `${match[1]}/${match[2]}`;
   try {
-    if (!cache.has(key)) { const response = await fetch(`./data/${key}.json?v=20261210-final`); if (!response.ok) throw Error(`Не удалось загрузить лекцию (${response.status}).`); cache.set(key, await response.json()); }
+    if (!cache.has(key)) { const response = await fetch(`./data/${key}.json?v=20261210-ai1`); if (!response.ok) throw Error(`Не удалось загрузить лекцию (${response.status}).`); cache.set(key, await response.json()); }
     if (generation !== routeGeneration) return;
     const next = cache.get(key), selectedTask = next.tasks.find(t => t.id === match[3]) || next.tasks[0];
     const changed = lesson?.id !== next.id || course?.id !== selectedCourse.id;
@@ -220,14 +239,14 @@ function bindSettings() {
 }
 async function init() {
   bindSettings();
-  try { const response = await fetch('./data/catalogue.json?v=20261210-final'); if (!response.ok) throw Error('Каталог недоступен.'); catalogue = await response.json(); await navigate(); }
+  try { const response = await fetch('./data/catalogue.json?v=20261210-ai1'); if (!response.ok) throw Error('Каталог недоступен.'); catalogue = await response.json(); await navigate(); }
   catch (error) { $('#app').innerHTML = `<main class="error-page"><h1>Не удалось открыть мастерскую</h1><p>${escape(error.message)}</p><button onclick="location.reload()">Повторить</button></main>`; }
   window.addEventListener('hashchange', navigate);
-  window.addEventListener('tech-check', () => run('check')); window.addEventListener('tech-run', () => run('run'));
+  window.addEventListener('tech-check', () => run(task?.kind === 'manual' ? 'review' : 'check')); window.addEventListener('tech-run', () => run('run'));
   window.addEventListener('storage-failed', () => { toast('Не удалось сохранить в браузере. Скачай резервную копию в настройках.', 15000); if ($('#save-status')) $('#save-status').textContent = 'Ошибка сохранения'; });
   document.addEventListener('keydown', e => {
     if ($('#settings').open || $('#confirm').open) return;
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); run('check'); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); run(task?.kind === 'manual' ? 'review' : 'check'); }
     else if (e.shiftKey && e.key === 'Enter' && !e.defaultPrevented && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); run('run'); }
     else if (e.key === 'Escape' && readerOnly) toggleReading();
   });

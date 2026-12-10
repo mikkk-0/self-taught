@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tech-runner-${{ github.event_name }}
+  group: tech-runner-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).id || github.ref }}
   cancel-in-progress: false
 jobs:
   publish:
@@ -55,6 +55,7 @@ jobs:
           for file in tech/*.js; do node --check "$file"; done
           node tech/tests/state.test.js
           node tech/tests/runtime.test.js
+          node tech/tests/ai-review.test.js
           python -m unittest discover -s tech/tests -v
       - name: Save materialized sources
         run: |
@@ -78,7 +79,7 @@ jobs:
         uses: actions/deploy-pages@v4
   run:
     needs: [publish]
-    if: always() && (github.event_name == 'workflow_dispatch' || needs.publish.result == 'success')
+    if: always() && ((github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).action != 'review') || (github.event_name == 'push' && needs.publish.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -116,38 +117,55 @@ jobs:
           SUBMISSION: ${{ inputs.submission }}
         with:
           script: |
-            const fs = require('fs');
-            const input = JSON.parse(process.env.SUBMISSION);
-            if (!/^[a-f0-9-]{36}$/.test(input.id)) throw new Error('Invalid request ID');
-            const result = fs.existsSync('/tmp/tech-result.json') ? JSON.parse(fs.readFileSync('/tmp/tech-result.json','utf8')) : {passed:false,status:'error',log:'Runner failed before checking. Open the Actions log.'};
-            result.workflow = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const branch = input.qa ? 'tech-qa-progress' : 'tech-progress';
-            try { await github.rest.git.getRef({...context.repo, ref:`heads/${branch}`}); }
-            catch (e) {
-              if (e.status !== 404) throw e;
-              const {data: ref} = await github.rest.git.getRef({...context.repo,ref:`heads/${context.payload.repository.default_branch}`});
-              try { await github.rest.git.createRef({...context.repo,ref:`refs/heads/${branch}`,sha:ref.object.sha}); }
-              catch (createError) { if (createError.status !== 422) throw createError; }
-            }
-            if (result.passed) {
-              if (!['qa','rd','go'].includes(input.course) || !/^(\d{2}|project-[a-z]+)$/.test(input.lesson)) throw new Error('Invalid course');
-              const lesson = JSON.parse(fs.readFileSync(`tech/data/${input.course}/${input.lesson}.json`,'utf8'));
-              const task = lesson.tasks.find(t => t.id === input.task);
-              if (!task || task.kind === 'manual') throw new Error('Invalid task');
-              const allowed = new Set(lesson.files.filter(f => f.editable).map(f => f.path));
-              const files = Object.fromEntries(task.files.filter(p => allowed.has(p) && typeof input.files[p] === 'string').map(p => [p,input.files[p]]));
-              result.acceptedAt = new Date().toISOString();
-              for (let attempt=0;attempt<4;attempt++) {
-                let current = null;
-                try { current = (await github.rest.repos.getContent({...context.repo,ref:branch,path:'tech-solutions/progress.json'})).data; }
-                catch (e) { if (e.status !== 404) throw e; }
-                const state = current ? JSON.parse(Buffer.from(current.content,'base64').toString('utf8')) : {version:1,drafts:{},completed:{}};
-                state.completed[`${input.course}/${input.task}`] = {files,kind:task.kind,time:result.acceptedAt};
-                try {
-                  const saved = await github.rest.repos.createOrUpdateFileContents({...context.repo,branch,path:'tech-solutions/progress.json',message:`Accept ${input.course}/${input.task}`,content:Buffer.from(JSON.stringify(state,null,2)).toString('base64'),...(current ? {sha:current.sha} : {})});
-                  result.commit = saved.data.commit.html_url;
-                  break;
-                } catch (e) { if (![409,422].includes(e.status) || attempt === 3) throw e; }
-              }
-            }
-            await github.rest.repos.createOrUpdateFileContents({...context.repo,branch,path:`tech-runs/${input.id}.json`,message:`Tech result ${input.id}`,content:Buffer.from(JSON.stringify(result)).toString('base64')});
+            await require('./tech/runner/save_result.cjs')({github, context});
+  review:
+    if: github.event_name == 'workflow_dispatch' && fromJSON(inputs.submission).action == 'review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: main
+      - name: Validate written assignment
+        env:
+          SUBMISSION: ${{ inputs.submission }}
+        run: |
+          python -c 'import json, os, sys; sys.path.insert(0,"tech/runner"); from ai_review import prepare; prepare(json.loads(os.environ["SUBMISSION"]))'
+      - uses: actions/cache/restore@v4
+        id: model-cache
+        with:
+          path: ${{ runner.temp }}/tech-ai-models
+          key: tech-review-qwen3-4b-instruct-2507-q4km-v1
+      - name: Start local model server
+        run: |
+          mkdir -p "$RUNNER_TEMP/tech-ai-models"
+          docker run -d --name tech-review-model --cpus=4 --memory=7g --pids-limit=256 -p 127.0.0.1:11434:11434 -e OLLAMA_HOST=0.0.0.0 -e OLLAMA_NO_CLOUD=1 -e OLLAMA_NUM_PARALLEL=1 -v "$RUNNER_TEMP/tech-ai-models:/root/.ollama" ollama/ollama:0.40.21
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/version
+          docker exec tech-review-model ollama pull qwen3:4b-instruct-2507-q4_K_M
+      - uses: actions/cache/save@v4
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/tech-ai-models
+          key: tech-review-qwen3-4b-instruct-2507-q4km-v1
+      - name: Review report against assignment and reference
+        env:
+          SUBMISSION: ${{ inputs.submission }}
+        run: python tech/runner/ai_review.py
+      - name: Save AI feedback
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          SUBMISSION: ${{ inputs.submission }}
+        with:
+          script: |
+            await require('./tech/runner/save_result.cjs')({github, context});
+      - name: Stop model server
+        if: always()
+        run: docker rm -f tech-review-model || true
