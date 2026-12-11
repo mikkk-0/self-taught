@@ -2,10 +2,13 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
+import importlib.util
 
 SITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SITE / 'runner'))
 from engine import baseline, killed, run
+import engine
 from jobs import prepare_request
 
 
@@ -82,6 +85,58 @@ class Grading(unittest.TestCase):
         result=run(dict(lesson=lesson,task='01a',files={primary:'def configs(*args):return 42',scratch:'import submission\nprint(submission.configs())'},action='run',active=scratch))
         self.assertEqual(result['status'],'ran')
         self.assertIn('42',result['log'])
+
+
+class RDDiagnostics(unittest.TestCase):
+    def check_both_runtimes(self, source, contract=None):
+        lesson = json.loads((SITE / 'data/rd/01.json').read_text())
+        path = lesson['tasks'][1]['files'][0]
+        if contract:
+            contract_path = lesson['checks']['01b']['contract']
+            next(f for f in lesson['files'] if f['path'] == contract_path)['content'] = contract
+        for browser in (True, False):
+            with self.subTest(browser=browser), patch.object(engine, 'BROWSER', browser):
+                yield run(dict(lesson=lesson, task='01b', files={path: source}))
+
+    def test_failure_names_condition_and_values(self):
+        for result in self.check_both_runtimes('def unique_rows(rows): return []'):
+            self.assertFalse(result['passed'])
+            self.assertEqual(result['status'], 'checked')
+            self.assertIn('Тест: 01b.py, строка 2', result['log'])
+            self.assertIn('Условие: assert s.unique_rows', result['log'])
+            if importlib.util.find_spec('_pytest'):
+                self.assertIn("assert [] == [('b', 2), ('a', 1), ('a', 3)]", result['log'])
+
+    def test_assertions_do_not_repeat_stateful_calls(self):
+        source = "calls=0\ndef unique_rows(rows):\n global calls\n calls+=1\n assert calls==1\n return list(dict.fromkeys(rows))"
+        contract = "def verify(s):\n it=iter([('a',1),('a',1)])\n assert s.unique_rows(it)==[('a',1)] and list(it)==[]\n assert True or s.unique_rows([])"
+        for result in self.check_both_runtimes(source, contract):
+            self.assertTrue(result['passed'], result['log'])
+
+    def test_compound_failure_preserves_mutation_evidence(self):
+        lesson = json.loads((SITE / 'data/rd/01.json').read_text())
+        path = lesson['tasks'][0]['files'][0]
+        for browser in (True, False):
+            with self.subTest(browser=browser), patch.object(engine, 'BROWSER', browser):
+                result = run(dict(lesson=lesson, task='01a', files={path:'def configs(base,names): return dict.fromkeys(names,base)'}))
+                self.assertFalse(result['passed'])
+                self.assertIn('строка 5', result['log'])
+                if importlib.util.find_spec('_pytest'):
+                    self.assertIn('[1, 2, 3]', result['log'])
+                    self.assertIn('[1, 2]', result['log'])
+
+    def test_missing_exception_is_explicit(self):
+        contract = 'def verify(s):\n raises(ValueError, lambda:s.unique_rows([]))'
+        for result in self.check_both_runtimes('def unique_rows(rows):return []', contract):
+            self.assertFalse(result['passed'])
+            self.assertIn('Ожидалось исключение ValueError', result['log'])
+            self.assertIn('без исключения', result['log'])
+
+    def test_student_exception_keeps_traceback(self):
+        for result in self.check_both_runtimes('def unique_rows(rows):raise RuntimeError("student failure")'):
+            self.assertFalse(result['passed'])
+            self.assertIn('RuntimeError: student failure', result['log'])
+            self.assertIn('student/01b.py', result['log'])
 
 
 class InputBoundary(unittest.TestCase):

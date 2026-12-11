@@ -1,4 +1,4 @@
-import { github, dispatch, pollRun } from './github.js?v=20261210-ai3';
+import { github, dispatch, pollRun } from './github.js?v=20261211-assert1';
 let worker = null, controller = null, cancelJob = null;
 let settings = { url: localStorage.getItem('tech.backend.url') || '', token: '', preferServer: localStorage.getItem('tech.backend.prefer') === 'true' };
 export const runtimeSettings = () => settings;
@@ -54,7 +54,7 @@ export function execute(payload, onStatus, onQueued = () => {}) {
         }
       }).catch(fail);
     } else {
-      worker = new Worker(new URL('./python-worker.js?v=20261210-ai3', import.meta.url), { type: 'module' });
+      worker = new Worker(new URL('./python-worker.js?v=20261211-assert1', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }) => data.type === 'status' ? onStatus(data.text) : finish(data);
       worker.onerror = event => fail(Error(event.message || 'Не удалось запустить Python. Проверь доступ к CDN или подключи GitHub и включи серверный режим.'));
       worker.postMessage(payload);

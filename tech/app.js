@@ -1,9 +1,9 @@
-import * as store from './storage.js?v=20261210-ai3';
-import { renderMarkdown } from './markdown.js?v=20261210-ai3';
-import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261210-ai3';
-import * as runtime from './runtime.js?v=20261210-ai3';
-import * as gh from './github.js?v=20261210-ai3';
-import { getReview, saveReview, isStale, reviewMarkdown } from './ai-review.js?v=20261210-ai3';
+import * as store from './storage.js?v=20261211-assert1';
+import { renderMarkdown } from './markdown.js?v=20261211-assert1';
+import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261211-assert1';
+import * as runtime from './runtime.js?v=20261211-assert1';
+import * as gh from './github.js?v=20261211-assert1';
+import { getReview, saveReview, isStale, reviewMarkdown } from './ai-review.js?v=20261211-assert1';
 
 const $ = s => document.querySelector(s);
 const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -212,7 +212,7 @@ async function navigate() {
   if (!selectedCourse?.lessons.some(l => l.id === match[2])) { location.hash = '#/'; return; }
   const key = `${match[1]}/${match[2]}`;
   try {
-    if (!cache.has(key)) { const response = await fetch(`./data/${key}.json?v=20261210-ai3`); if (!response.ok) throw Error(`Не удалось загрузить лекцию (${response.status}).`); cache.set(key, await response.json()); }
+    if (!cache.has(key)) { const response = await fetch(`./data/${key}.json?v=20261211-assert1`); if (!response.ok) throw Error(`Не удалось загрузить лекцию (${response.status}).`); cache.set(key, await response.json()); }
     if (generation !== routeGeneration) return;
     const next = cache.get(key), selectedTask = next.tasks.find(t => t.id === match[3]) || next.tasks[0];
     const changed = lesson?.id !== next.id || course?.id !== selectedCourse.id;
@@ -241,7 +241,7 @@ function bindSettings() {
 }
 async function init() {
   bindSettings();
-  try { const response = await fetch('./data/catalogue.json?v=20261210-ai3'); if (!response.ok) throw Error('Каталог недоступен.'); catalogue = await response.json(); await navigate(); }
+  try { const response = await fetch('./data/catalogue.json?v=20261211-assert1'); if (!response.ok) throw Error('Каталог недоступен.'); catalogue = await response.json(); await navigate(); }
   catch (error) { $('#app').innerHTML = `<main class="error-page"><h1>Не удалось открыть мастерскую</h1><p>${escape(error.message)}</p><button onclick="location.reload()">Повторить</button></main>`; }
   window.addEventListener('hashchange', navigate);
   window.addEventListener('tech-check', () => run(task?.kind === 'manual' ? 'review' : 'check')); window.addEventListener('tech-run', () => run('run'));
