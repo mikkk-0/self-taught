@@ -3,6 +3,7 @@
 This is an educational checker, not an adversarial anti-cheating boundary.
 Only the server supplies trusted lesson/checker data.
 """
+import ast
 import contextlib
 import importlib.util
 import io
@@ -19,12 +20,26 @@ MAX_OUTPUT = 80000
 BROWSER = sys.platform == 'emscripten'
 
 
-def load(name, path):
+def load(name, path, explain_asserts=False):
     sys.modules.pop(name, None)
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
-    spec.loader.exec_module(module)
+    if explain_asserts:
+        # The browser and runner already ship pytest. Rewrite only trusted checks:
+        # capture comparison values once, preserving generators and short circuiting.
+        source = path.read_bytes()
+        tree = ast.parse(source, filename=str(path))
+        try:
+            from _pytest.assertion.rewrite import rewrite_asserts
+        except ModuleNotFoundError:
+            # Source-only validation also runs on hosts without runtime packages.
+            pass
+        else:
+            rewrite_asserts(tree, source, str(path))
+        exec(compile(tree, str(path), 'exec'), module.__dict__)
+    else:
+        spec.loader.exec_module(module)
     return module
 
 
@@ -110,7 +125,29 @@ def raises(kind, fn):
         fn()
     except kind:
         return
-    raise AssertionError(f'expected {kind.__name__}')
+    raise AssertionError(f'Ожидалось исключение {kind.__name__}, но вызов завершился без исключения.')
+
+
+def rd_check(primary, contract_path):
+    """Use identical assertion diagnostics in Pyodide and Actions."""
+    submission = load('submission', Path(primary))
+    contract_path = Path(contract_path)
+    contract = load('contract', contract_path, explain_asserts=True)
+    contract.raises = raises
+    try:
+        contract.verify(submission)
+    except Exception as exc:
+        print('Контрактная проверка не пройдена.')
+        frames = traceback.extract_tb(exc.__traceback__)
+        frame = next((f for f in reversed(frames) if f.filename == str(contract_path)), None)
+        if frame:
+            print(f'Тест: {contract_path.name}, строка {frame.lineno}')
+            print(f'Условие: {frame.line}')
+        print('Подробности (фактические значения и ожидаемое условие):')
+        traceback.print_exception(exc, file=sys.stdout)
+        return False
+    print('Все контрактные проверки пройдены.')
+    return True
 
 
 def execute(lesson, task_id, submissions, action='check', active=None):
@@ -182,19 +219,16 @@ def execute(lesson, task_id, submissions, action='check', active=None):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(content)
             if not BROWSER:
-                script = 'import sys;sys.path.insert(0,sys.argv[1]);from engine import load,raises;s=load("submission",sys.argv[2]);c=load("contract",sys.argv[3]);c.raises=raises;c.verify(s);print("Все контрактные проверки пройдены.")'
+                script = 'import sys;sys.path.insert(0,sys.argv[1]);from engine import rd_check;sys.exit(0 if rd_check(sys.argv[2],sys.argv[3]) else 1)'
                 proc = subprocess.run([sys.executable, '-c', script, str(Path(__file__).parent), str(work / primary), str(work / spec['contract'])], cwd=work, text=True, capture_output=True, timeout=25)
                 return dict(passed=proc.returncode == 0 and action == 'check', log=(proc.stdout + proc.stderr)[-MAX_OUTPUT:], status='checked')
             previous = Path.cwd()
             try:
                 os.chdir(work)
-                submission = load('submission', work / primary)
-                contract = load('contract', work / spec['contract'])
-                contract.raises = raises
-                contract.verify(submission)
+                passed = rd_check(work / primary, work / spec['contract'])
             finally:
                 os.chdir(previous)
-            return dict(passed=action == 'check', log='Все контрактные проверки пройдены.', status='checked')
+            return dict(passed=passed and action == 'check', log='', status='checked')
     if spec['kind'] == 'qa-project':
         spec = {**spec, 'correct':'polka/__init__.py', 'alternatives':['qa/project_variants/correct_alt.py']}
     if spec['kind'] == 'implementation':
