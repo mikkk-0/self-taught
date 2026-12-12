@@ -1,4 +1,4 @@
-import { github, dispatch, pollRun } from './github.js?v=20261211-assert1';
+import { github, dispatch, pollRun } from './github.js?v=20261212-github1';
 let worker = null, controller = null, cancelJob = null;
 let settings = { url: localStorage.getItem('tech.backend.url') || '', token: '', preferServer: localStorage.getItem('tech.backend.prefer') === 'true' };
 export const runtimeSettings = () => settings;
