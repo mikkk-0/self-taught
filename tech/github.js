@@ -10,7 +10,13 @@ export function configure(repo, token) {
 }
 export async function api(path, method = 'GET', body) {
   if (!github.token) throw Error('Подключи GitHub в настройках. Токен нужен только в этой вкладке.');
-  const response = await fetch(`https://api.github.com/repos/${github.repo}/${path}`, { method, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${github.token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const url = `https://api.github.com/repos/${github.repo}${path ? `/${path}` : ''}`;
+  let response;
+  try {
+    response = await fetch(url, { method, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${github.token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  } catch (cause) {
+    throw Object.assign(Error(`Браузер не смог получить ответ GitHub API: ${method} ${url}. Проверь доступ к api.github.com; сеть или CORS могли заблокировать запрос. Это не HTTP-ошибка авторизации.`, { cause }), { code: 'GITHUB_NETWORK_ERROR' });
+  }
   if (response.status === 404) return null;
   if (!response.ok) { const data = await response.json().catch(() => ({})); throw Object.assign(Error(`GitHub ${response.status}: ${data.message || response.statusText}`), { status: response.status }); }
   return response.status === 204 ? true : response.json();
