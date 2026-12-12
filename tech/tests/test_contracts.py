@@ -4,6 +4,7 @@ import sys
 import unittest
 from unittest.mock import patch
 import importlib.util
+import re
 
 SITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SITE / 'runner'))
@@ -13,6 +14,14 @@ from jobs import prepare_request
 
 
 class Bundles(unittest.TestCase):
+    def test_shared_browser_modules_have_one_import_url(self):
+        imports = {}
+        for path in SITE.glob('*.js'):
+            for url in re.findall(r'''(?:from\s*|import\s*)['"](\./[^'"]+\.js(?:\?[^'"]*)?)['"]''', path.read_text()):
+                imports.setdefault(url.split('?')[0], set()).add(url)
+        for module, urls in imports.items():
+            self.assertEqual(len(urls), 1, f'{module} loads separate state instances: {sorted(urls)}')
+
     def test_complete_course_graph(self):
         catalogue = json.loads((SITE / 'data/catalogue.json').read_text())
         count = 0
