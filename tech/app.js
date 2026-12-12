@@ -1,4 +1,4 @@
-import * as store from './storage.js?v=20261211-assert1';
+import * as store from './storage.js?v=20261210-ai3';
 import { renderMarkdown } from './markdown.js?v=20261211-assert1';
 import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261211-assert1';
 import * as runtime from './runtime.js?v=20261211-assert1';
