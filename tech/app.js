@@ -1,8 +1,8 @@
 import * as store from './storage.js?v=20261210-ai3';
 import { renderMarkdown } from './markdown.js?v=20261211-assert1';
 import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261211-assert1';
-import * as runtime from './runtime.js?v=20261211-assert1';
-import * as gh from './github.js?v=20261211-assert1';
+import * as runtime from './runtime.js?v=20261212-github1';
+import * as gh from './github.js?v=20261212-github1';
 import { getReview, saveReview, isStale, reviewMarkdown } from './ai-review.js?v=20261211-assert1';
 
 const $ = s => document.querySelector(s);
@@ -232,7 +232,7 @@ function bindSettings() {
   $('#save-settings').onclick = () => { try { runtime.configureRuntime($('#backend-url').value.trim(), $('#backend-token').value, $('#prefer-server').checked); toast('Окружение сохранено.'); $('#settings').close(); render(); } catch (e) { $('#backend-status').textContent = e.message; } };
   $('#test-backend').onclick = async () => { try { runtime.configureRuntime($('#backend-url').value.trim(), $('#backend-token').value, $('#prefer-server').checked); $('#backend-status').textContent = 'Подключаюсь…'; await runtime.health(); $('#backend-status').textContent = 'Сервер доступен.'; } catch (e) { $('#backend-status').textContent = e.message; } };
   const githubConfig = () => gh.configure($('#github-repo').value.trim(), $('#github-token').value);
-  $('#connect-github').onclick = async () => { try { githubConfig(); const repo = await gh.api(''); if (!repo?.permissions?.push) throw Error('Нужны права на запись Contents и запуск Actions.'); $('#github-status').textContent = `Подключён ${gh.github.repo}. Решения будут сохраняться в ветке tech-progress.`; } catch (e) { $('#github-status').textContent = e.message; } };
+  $('#connect-github').onclick = async () => { try { githubConfig(); const repo = await gh.api(''); if (!repo) throw Error('Репозиторий не найден или нет доступа к нему. Проверь имя и доступ токена.'); if (!repo.permissions?.push) throw Error('Нужны права на запись Contents и запуск Actions.'); $('#github-status').textContent = `Подключён ${gh.github.repo}. Решения будут сохраняться в ветке tech-progress.`; } catch (e) { $('#github-status').textContent = e.message; } };
   $('#restore-github').onclick = async () => { try { githubConfig(); $('#github-status').textContent = await gh.restoreGithub() ? 'Решения загружены. Текущие черновики сохранены.' : 'Зачтённых решений в репозитории пока нет.'; render(); } catch (e) { $('#github-status').textContent = e.message; } };
   $('#sync-github').onclick = async () => { try { githubConfig(); $('#github-status').textContent = 'Сохраняю…'; const url = await gh.commitProgress(); $('#github-status').replaceChildren(Object.assign(document.createElement('a'), { href: url, textContent: 'Решения сохранены. Открыть коммит ↗', target: '_blank', rel: 'noopener noreferrer' })); } catch (e) { $('#github-status').textContent = e.message; } };
   $('#cancel-reset').onclick = () => $('#confirm').close();
