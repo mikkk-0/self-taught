@@ -1,0 +1,1 @@
+{"passed":false,"status":"error","model":"nvidia/nemotron-3-ultra-550b-a55b","log":"AI-проверка не завершена: Модель не перечислила критерии и конкретные замечания. Повтори проверку.","workflow":"https://github.com/mikkk-0/self-taught/actions/runs/49100558726"}
