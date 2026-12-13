@@ -14,7 +14,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
-  <script type="module" src="./app.js?v=20261212-github1"></script>
+  <script type="module" src="./app.js?v=20261213-backend1"></script>
 </head>
 <body>
   <a class="skip-link" href="#content">К содержимому</a>
@@ -26,7 +26,11 @@
       <h3>Твои решения</h3>
       <p>Черновики и зачтённые решения автоматически сохраняются в этом браузере. Экспортируй резервную копию для переноса на другое устройство.</p>
       <div class="button-row"><button id="export-state">Скачать копию</button><button id="import-state">Импортировать</button><input id="import-file" type="file" accept="application/json" hidden></div>
-      <h3>GitHub: история решений и запуск Go</h3>
+      <h3>GitHub через backend</h3>
+      <p>Если подключён личный backend, GitHub-токен хранится на сервере. Один раз войди в открывшемся окне и оставь его открытым: после обновления страницы подключение восстановится, пока действует сессия.</p>
+      <label>HTTPS-адрес backend для GitHub<input id="github-backend-url" type="url" autocomplete="off" placeholder="https://backend.example.org"></label>
+      <div class="button-row"><button id="connect-github-backend">Подключить backend</button><button id="disconnect-github-backend">Отключить backend</button></div>
+      <h3>Прямое подключение GitHub</h3>
       <p>Один раз подключи свой репозиторий. После успешного сабмита решение коммитится в ветку <code>tech-progress</code>. Видимость кода такая же, как у репозитория. Доступ хранится только до закрытия вкладки.</p>
       <label>Репозиторий<input id="github-repo" value="mikkk-0/self-taught" placeholder="owner/repository" autocomplete="off"></label>
       <label>GitHub fine-grained token<input id="github-token" type="password" autocomplete="off" placeholder="Contents: Read and write · Actions: Read and write"></label>

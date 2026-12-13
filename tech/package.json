@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/state.test.js && node tests/runtime.test.js && node tests/ai-review.test.js"
+    "test": "node tests/state.test.js && node tests/runtime.test.js && node tests/ai-review.test.js && node tests/backend.test.js && node tests/backend-client.test.js"
   }
 }

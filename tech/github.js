@@ -1,14 +1,32 @@
 import { getState, mergeState, QA_MODE } from './storage.js?v=20261210-ai3';
+import { BackendConnection } from './backend-client.js?v=20261213-backend1';
 const BRANCH = QA_MODE ? 'tech-qa-progress' : 'tech-progress';
 const STATE_PATH = 'tech-solutions/progress.json';
 const savedRepo = localStorage.getItem('tech.github.repo');
 export let github = { repo: !savedRepo || savedRepo === 'mikkk-0/tcs-notes' ? 'mikkk-0/self-taught' : savedRepo, token: '' };
+const BACKEND_KEY = 'tech.github.backend' + (QA_MODE ? '.qa' : '');
+const SESSION_KEY = BACKEND_KEY + '.session';
+const backend = new BackendConnection({onReady(repo, record) {
+  github = {repo, token:'', backend:true};
+  try { localStorage.setItem(BACKEND_KEY, record.url); sessionStorage.setItem(SESSION_KEY, JSON.stringify(record)); } catch {}
+}});
+try { backend.resume(JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null')); } catch {}
+export const isConnected = () => github.backend ? backend.connected : !!github.token;
+export const backendUrl = () => localStorage.getItem(BACKEND_KEY) || 'https://self-taught-github-5knygh.v2.appdeploy.ai';
+export async function connectBackend(url) { return backend.connect(url); }
+export function disconnectBackend() {
+  backend.disconnect();
+  try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+  if (github.backend) github = {repo:github.repo, token:''};
+}
 let queue = Promise.resolve();
 export function configure(repo, token) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw Error('Репозиторий указывается в формате owner/name.');
+  disconnectBackend();
   github = { repo, token: token.trim() }; localStorage.setItem('tech.github.repo', repo);
 }
 export async function api(path, method = 'GET', body) {
+  if (github.backend) return backend.api(path, method, body);
   if (!github.token) throw Error('Подключи GitHub в настройках. Токен нужен только в этой вкладке.');
   const url = `https://api.github.com/repos/${github.repo}${path ? `/${path}` : ''}`;
   let response;

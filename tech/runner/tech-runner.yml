@@ -60,6 +60,8 @@ jobs:
           node tech/tests/state.test.js
           node tech/tests/runtime.test.js
           node tech/tests/ai-review.test.js
+          node tech/tests/backend.test.js
+          node tech/tests/backend-client.test.js
           python -m unittest discover -s tech/tests -v
       - name: Save materialized sources
         run: |

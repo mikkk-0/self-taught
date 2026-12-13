@@ -1,8 +1,8 @@
 import * as store from './storage.js?v=20261210-ai3';
 import { renderMarkdown } from './markdown.js?v=20261211-assert1';
 import { openEditor, disposeEditor, replaceValue, currentFile } from './editor.js?v=20261211-assert1';
-import * as runtime from './runtime.js?v=20261212-github1';
-import * as gh from './github.js?v=20261212-github1';
+import * as runtime from './runtime.js?v=20261213-backend1';
+import * as gh from './github.js?v=20261213-backend1';
 import { getReview, saveReview, isStale, reviewMarkdown } from './ai-review.js?v=20261211-assert1';
 
 const $ = s => document.querySelector(s);
@@ -173,7 +173,7 @@ async function acceptResult(courseId, taskId, files, kind, savedCommit=null, sav
   if (savedCommit) {
     toast('Зачтённое решение уже сохранено в GitHub Actions.');
     if ($('#save-status')) $('#save-status').innerHTML = '<span class="live-dot"></span>Сохранено в GitHub';
-  } else if (gh.github.token) {
+  } else if (gh.isConnected()) {
     try { await gh.commitProgress(); toast('Зачтённые решения закоммичены в GitHub.'); if ($('#save-status')) $('#save-status').innerHTML = '<span class="live-dot"></span>Сохранено в GitHub'; }
     catch (e) { toast('Код сохранён в браузере. GitHub: ' + e.message, 10000); }
   }
@@ -186,7 +186,7 @@ async function run(action, resume = null) {
   if (reviewing && task.kind !== 'manual') return;
   if (reviewing && !resume && task.files.filter(p => p.endsWith('.md') && p in files).every(p => files[p].trim() === lesson.files.find(f => f.path === p).content.trim())) { toast('Сначала заполни письменный отчёт в редакторе.'); return; }
   if (reviewing && Object.values(files).reduce((n, text) => n + text.length, 0) > 14000) { toast('Для AI-проверки сократи отчёт и скрипты до 14 000 символов.', 9000); return; }
-  if (reviewing && !gh.github.token) { toast('Подключи GitHub через «Окружение», затем нажми «Проверить с AI».', 9000); openSettings(); return; }
+  if (reviewing && !gh.isConnected()) { toast('Подключи GitHub через «Окружение», затем нажми «Проверить с AI».', 9000); openSettings(); return; }
   if (resume?.repo && resume.repo !== gh.github.repo) { toast('Подключи тот же репозиторий: ' + resume.repo); return; }
   busy = true; log = 'Подготавливаю запуск…'; logKind = ''; logStatus = 'В РАБОТЕ'; updateConsole(); updateBusy();
   try {
@@ -222,7 +222,7 @@ async function navigate() {
   } catch (error) { if (generation !== routeGeneration) return; $('#app').innerHTML = `<main class="error-page"><h1>Лекция не загрузилась</h1><p>${escape(error.message)}</p><a href="#/">К списку курсов</a></main>`; }
 }
 function openSettings() {
-  const s = runtime.runtimeSettings(); $('#backend-url').value = s.url; $('#backend-token').value = s.token; $('#prefer-server').checked = s.preferServer; $('#github-repo').value = gh.github.repo; $('#github-token').value = gh.github.token; $('#settings').showModal();
+  const s = runtime.runtimeSettings(); $('#backend-url').value = s.url; $('#backend-token').value = s.token; $('#prefer-server').checked = s.preferServer; $('#github-repo').value = gh.github.repo; $('#github-token').value = gh.github.token; $('#github-backend-url').value = gh.backendUrl(); $('#settings').showModal();
 }
 function bindSettings() {
   $('#export-state').onclick = store.downloadBackup;
@@ -231,8 +231,23 @@ function bindSettings() {
   $('#connect-folder').onclick = async () => { try { $('#folder-status').textContent = 'Подключена папка: ' + await store.connectFolder(); } catch (e) { if (e.name !== 'AbortError') $('#folder-status').textContent = e.message; } };
   $('#save-settings').onclick = () => { try { runtime.configureRuntime($('#backend-url').value.trim(), $('#backend-token').value, $('#prefer-server').checked); toast('Окружение сохранено.'); $('#settings').close(); render(); } catch (e) { $('#backend-status').textContent = e.message; } };
   $('#test-backend').onclick = async () => { try { runtime.configureRuntime($('#backend-url').value.trim(), $('#backend-token').value, $('#prefer-server').checked); $('#backend-status').textContent = 'Подключаюсь…'; await runtime.health(); $('#backend-status').textContent = 'Сервер доступен.'; } catch (e) { $('#backend-status').textContent = e.message; } };
-  const githubConfig = () => gh.configure($('#github-repo').value.trim(), $('#github-token').value);
-  $('#connect-github').onclick = async () => { try { githubConfig(); const repo = await gh.api(''); if (!repo) throw Error('Репозиторий не найден или нет доступа к нему. Проверь имя и доступ токена.'); if (!repo.permissions?.push) throw Error('Нужны права на запись Contents и запуск Actions.'); $('#github-status').textContent = `Подключён ${gh.github.repo}. Решения будут сохраняться в ветке tech-progress.`; } catch (e) { $('#github-status').textContent = e.message; } };
+  const githubConfig = () => {
+    if (gh.github.backend) {
+      if ($('#github-repo').value.trim() !== gh.github.repo) throw Error('Backend подключён к ' + gh.github.repo + '. Для другого репозитория подключи GitHub напрямую.');
+      return;
+    }
+    gh.configure($('#github-repo').value.trim(), $('#github-token').value);
+  };
+  $('#connect-github-backend').onclick = async () => {
+    try {
+      $('#github-status').textContent = 'Заверши подключение в открывшемся окне backend…';
+      await gh.connectBackend($('#github-backend-url').value.trim());
+      $('#github-repo').value = gh.github.repo; $('#github-token').value = '';
+      $('#github-status').textContent = 'GitHub подключён через backend. Токен хранится на сервере. Оставь его окно открытым.';
+    } catch (e) { $('#github-status').textContent = e.message; }
+  };
+  $('#disconnect-github-backend').onclick = () => { gh.disconnectBackend(); $('#github-status').textContent = 'Backend отключён.'; };
+  $('#connect-github').onclick = async () => { try { gh.configure($('#github-repo').value.trim(), $('#github-token').value); const repo = await gh.api(''); if (!repo) throw Error('Репозиторий не найден или нет доступа к нему. Проверь имя и доступ токена.'); if (!repo.permissions?.push) throw Error('Нужны права на запись Contents и запуск Actions.'); $('#github-status').textContent = `Подключён ${gh.github.repo}. Решения будут сохраняться в ветке tech-progress.`; } catch (e) { $('#github-status').textContent = e.message; } };
   $('#restore-github').onclick = async () => { try { githubConfig(); $('#github-status').textContent = await gh.restoreGithub() ? 'Решения загружены. Текущие черновики сохранены.' : 'Зачтённых решений в репозитории пока нет.'; render(); } catch (e) { $('#github-status').textContent = e.message; } };
   $('#sync-github').onclick = async () => { try { githubConfig(); $('#github-status').textContent = 'Сохраняю…'; const url = await gh.commitProgress(); $('#github-status').replaceChildren(Object.assign(document.createElement('a'), { href: url, textContent: 'Решения сохранены. Открыть коммит ↗', target: '_blank', rel: 'noopener noreferrer' })); } catch (e) { $('#github-status').textContent = e.message; } };
   $('#cancel-reset').onclick = () => $('#confirm').close();
