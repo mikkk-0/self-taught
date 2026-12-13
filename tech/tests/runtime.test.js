@@ -38,7 +38,7 @@ test('backend URL validation rejects credential or insecure remote URLs', () => 
 
 
 test('AI review always uses Actions, resumes an existing request, and never invokes browser or custom backend', async () => {
-  const gh = await import('../github.js?v=20261212-github1');
+  const gh = await import('../github.js?v=20261213-backend1');
   gh.configure('example/repo', 'test-token');
   runtime.configureRuntime('https://custom.example', 'backend-secret', true);
   const requests = [], queued = [], statuses = [];
@@ -60,7 +60,7 @@ test('AI review always uses Actions, resumes an existing request, and never invo
 
 
 test('GitHub API uses the canonical repository root and preserves subpaths', async () => {
-  const gh = await import('../github.js?v=20261212-github1');
+  const gh = await import('../github.js?v=20261213-backend1');
   gh.configure('example/repo', 'test-token');
   const requests = [];
   globalThis.fetch = async (url, options) => {
@@ -79,7 +79,7 @@ test('GitHub API uses the canonical repository root and preserves subpaths', asy
 });
 
 test('GitHub HTTP errors remain distinct from unreadable network responses', async () => {
-  const gh = await import('../github.js?v=20261212-github1');
+  const gh = await import('../github.js?v=20261213-backend1');
   gh.configure('example/repo', 'test-token');
   globalThis.fetch = async () => Response.json({message:'Bad credentials'}, {status:401});
   await assert.rejects(gh.api(''), e => e.status===401 && /GitHub 401: Bad credentials/.test(e.message));
