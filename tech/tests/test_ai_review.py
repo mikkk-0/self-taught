@@ -118,6 +118,108 @@ class AIReviewTests(unittest.TestCase):
         self.assertIn('список', result['review']['issues'][0]['fix'])
         self.assertFalse(result['passed'])
 
+    def test_missing_criteria_are_reassessed_and_fixes_are_still_audited(self):
+        calls = []
+        def send(payload):
+            calls.append(payload)
+            value = response()
+            if len(calls) == 1:
+                del value['criteria']
+            elif len(calls) == 2:
+                context = json.loads(payload['messages'][1]['content'])
+                self.assertIn('criteria', context['validation_error'])
+                self.assertEqual(context['submission'], REQUEST['files'])
+                self.assertEqual(context['reference'], ai.prepare(REQUEST)['reference'])
+                self.assertIn('previous_response', context)
+            else:
+                self.assertIn('draft_review', payload['messages'][1]['content'])
+            return dict(choices=[dict(message=dict(content=json.dumps(value)), finish_reason='stop')])
+        result = ai.review(REQUEST, send)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(result['status'], 'reviewed')
+        self.assertEqual(result['formatRetries'], 1)
+        self.assertEqual(result['reviewPasses'], 2)
+        self.assertFalse(result['passed'])
+
+    def test_audit_has_the_same_format_repair_and_keeps_its_draft(self):
+        calls = []
+        def send(payload):
+            calls.append(payload)
+            value = response()
+            if len(calls) == 2:
+                value['criteria'] = []
+            if len(calls) == 3:
+                context = json.loads(payload['messages'][1]['content'])
+                self.assertIn('draft_review', context)
+                self.assertIn('финальная техническая проверка', payload['messages'][0]['content'])
+            return dict(choices=[dict(message=dict(content=json.dumps(value)), finish_reason='stop')])
+        result = ai.review(REQUEST, send)
+        self.assertEqual(result['status'], 'reviewed')
+        self.assertEqual(result['formatRetries'], 1)
+        self.assertEqual(len(calls), 3)
+
+    def test_persistent_missing_criteria_never_become_a_successful_review(self):
+        calls = []
+        def send(payload):
+            calls.append(payload)
+            value = response(); del value['criteria']
+            return dict(choices=[dict(message=dict(content=json.dumps(value)), finish_reason='stop')])
+        result = ai.review(REQUEST, send)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result['status'], 'error')
+        self.assertFalse(result['passed'])
+        self.assertNotIn('review', result)
+        self.assertNotIn('diagnostic', result)
+        self.assertIn('Автоматический повтор уже выполнен', result['log'])
+
+    def test_repair_budget_is_shared_by_review_and_audit(self):
+        calls = []
+        def send(payload):
+            calls.append(payload)
+            value = response()
+            if len(calls) != 2: value['criteria'] = None
+            return dict(choices=[dict(message=dict(content=json.dumps(value)), finish_reason='stop')])
+        result = ai.review(REQUEST, send)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(result['status'], 'error')
+        self.assertFalse(result['passed'])
+
+    def test_broken_empty_or_truncated_json_can_be_repaired(self):
+        broken_replies = [
+            {},
+            dict(choices=[dict(message=dict(content=''), finish_reason='stop')]),
+            dict(choices=[dict(message=dict(content='{"verdict":'), finish_reason='stop')]),
+            dict(choices=[dict(message=dict(content=json.dumps(response())), finish_reason='length')]),
+        ]
+        for reply in broken_replies:
+            with self.subTest(reply=reply):
+                ready = response(); ready.update(verdict='ready', issues=[])
+                for criterion in ready['criteria']: criterion['status'] = 'met'
+                replies = iter([reply, dict(choices=[dict(message=dict(content=json.dumps(ready)), finish_reason='stop')])])
+                result = ai.review(REQUEST, lambda _: next(replies))
+                self.assertEqual(result['status'], 'reviewed')
+                self.assertEqual(result['review']['verdict'], 'ready')
+                self.assertFalse(result['passed'])
+
+    def test_repaired_fabricated_quote_is_still_rejected(self):
+        value = response(); value['issues'][0]['quote'] = 'Never written'
+        calls = []
+        def send(payload):
+            calls.append(payload)
+            return dict(choices=[dict(message=dict(content=json.dumps(value)), finish_reason='stop')])
+        result = ai.review(REQUEST, send)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result['status'], 'error')
+        self.assertIn('Цитата', result['log'])
+
+    def test_quota_and_auth_errors_are_not_retried_as_format_errors(self):
+        for code in (401, 403, 429):
+            with self.subTest(code=code), patch.dict(ai.os.environ, {'AI_REVIEW_API_KEY':'mock-nvidia-key'}), patch.object(
+                    ai.urllib.request, 'urlopen', side_effect=urllib.error.HTTPError(ai.ENDPOINT, code, 'failure', {}, None)) as call:
+                with self.assertRaisesRegex(ValueError, f'NVIDIA API {code}'):
+                    ai.review(REQUEST)
+                self.assertEqual(call.call_count, 1)
+
     def test_string_type_fact_guard_overrides_the_observed_live_model_error(self):
         self.assertIsInstance(' a '.strip(), str)
         self.assertIsInstance(' '.join(['a','b']), str)
