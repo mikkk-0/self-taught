@@ -1,4 +1,4 @@
-import { github, dispatch, pollRun } from './github.js?v=20261212-github1';
+import { isConnected, dispatch, pollRun } from './github.js?v=20261213-backend1';
 let worker = null, controller = null, cancelJob = null;
 let settings = { url: localStorage.getItem('tech.backend.url') || '', token: '', preferServer: localStorage.getItem('tech.backend.prefer') === 'true' };
 export const runtimeSettings = () => settings;
@@ -40,7 +40,7 @@ export function execute(payload, onStatus, onQueued = () => {}) {
       fetch(`${settings.url}/execute`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settings.token}` }, body: JSON.stringify(body), signal: controller.signal }).then(async response => { const result = await response.json(); if (!response.ok) throw Error(result.error || `Backend ${response.status}`); finish(result); }).catch(fail);
     } else if (remote) {
       controller = new AbortController(); const signal = controller.signal;
-      if (!github.token) { fail(Error('Для этого задания нужен полноценный runtime. Подключи GitHub в настройках: проверка выполнится через Actions, без VPS.')); return; }
+      if (!isConnected()) { fail(Error('Для этого задания нужен полноценный runtime. Подключи GitHub в настройках: проверка выполнится через Actions, без VPS.')); return; }
       onStatus('Передаю задание в GitHub Actions…');
       (payload.resumeJob ? Promise.resolve(payload.resumeJob) : dispatch(payload)).then(async job => {
         if (signal.aborted || settled) return;
