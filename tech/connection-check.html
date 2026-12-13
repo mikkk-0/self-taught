@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Проверка соединения GitHub</title>
+<style>body{max-width:900px;margin:40px auto;padding:0 20px;font:16px system-ui;background:#17201b;color:#e3eadf}button{padding:10px 18px;font:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}a{color:#c4dfac}</style>
+<h1>Проверка соединения GitHub</h1>
+<p>Проверяются публичный репозиторий и заведомо неверный тестовый токен. Настоящие ключи, черновики и прогресс не используются. Нормальный ответ на тестовый токен — HTTP 401.</p>
+<button id="run">Проверить соединение</button>
+<pre id="result" role="log" aria-live="polite">Готово к проверке.</pre>
+<p><a href="./">Вернуться к курсам</a></p>
+<script>
+const endpoint='https://api.github.com/repos/mikkk-0/self-taught';
+const output=document.getElementById('result');
+const button=document.getElementById('run');
+const write=text=>{output.textContent+=text+'\n';};
+button.onclick=async()=>{
+  button.disabled=true;output.textContent='';
+  const cases=[
+    ['Публичный GET',{}],
+    ['Публичный GET + версия API',{'X-GitHub-Api-Version':'2022-11-28'}],
+    ['Тестовый токен',{Authorization:'Bearer invalid-connection-test-token'}],
+    ['Тестовый токен + версия API',{Authorization:'Bearer invalid-connection-test-token','X-GitHub-Api-Version':'2022-11-28'}]
+  ];
+  try{
+    for(const [name,headers] of cases){
+      write(name+': запрос…');
+      let stage='получение HTTP-ответа';
+      try{
+        const response=await fetch(endpoint,{headers:{Accept:'application/vnd.github+json',...headers},credentials:'omit',signal:AbortSignal.timeout(8000)});
+        write('  HTTP '+response.status);
+        stage='чтение тела ответа';
+        const data=await response.json();
+        write('  '+(data.full_name||data.message||'JSON получен'));
+      }catch(error){write('  Ошибка на этапе «'+stage+'»: '+error.name+': '+error.message);}
+    }
+    write('Модуль клиента сайта: загрузка…');
+    try{
+      const client=await import('./github.js?v=20261212-github1');
+      write('  Модуль загружен');
+      client.configure('mikkk-0/self-taught','invalid-connection-test-token');
+      try{await client.api('');write('  Запрос завершён');}
+      catch(error){write('  '+(error.code||error.status||error.name)+': '+error.message);}
+    }catch(error){write('  Ошибка загрузки модуля: '+error.name+': '+error.message);}
+    write('Проверка завершена.');
+  }finally{button.disabled=false;}
+};
+</script>
+</html>
